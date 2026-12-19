@@ -1,0 +1,41 @@
+# Switchlamp: every herdr agent in a small floating macOS window, in Switchboard's priority order.
+#
+# The window floats over every Space and over full-screen apps and never takes focus. A click on
+# a row shows that session's last lines; a double click jumps to that agent in your herdr window.
+# Its rows come from Switchboard (trustxai/herdr-switchboard, 0.3.0 or newer), which must be
+# installed too.
+#
+# The app has its own shortcut, ⌃⌥⌘L, which works from any app. You can also bind the toggle to a
+# herdr key; it works only while the herdr window shows this Mac, since a herdr key runs its
+# action on the machine the window shows:
+#
+#   [[keys.command]]
+#   key = "prefix+l"
+#   type = "plugin_action"
+#   command = "trustxai.switchlamp.toggle"
+#   description = "switchlamp"
+
+id = "trustxai.switchlamp"
+name = "Switchlamp"
+version = "0.1.0"
+min_herdr_version = "0.9.5"
+description = "Every herdr agent in a floating macOS window, in Switchboard's priority order."
+platforms = ["macos"]
+
+# Compiles the app with the Command Line Tools' Swift (xcode-select --install).
+[[build]]
+command = ["sh", "scripts/build-app.sh"]
+
+[[actions]]
+id = "toggle"
+title = "Toggle Switchlamp"
+description = "Show or hide the floating window, starting it if needed."
+contexts = ["global"]
+command = ["sh", "-c", "exec \"${HERDR_PLUGIN_ROOT:-.}/dist/Switchlamp.app/Contents/MacOS/Switchlamp\" --toggle"]
+
+[[actions]]
+id = "quit"
+title = "Quit Switchlamp"
+description = "Quit the floating window."
+contexts = ["global"]
+command = ["sh", "-c", "exec \"${HERDR_PLUGIN_ROOT:-.}/dist/Switchlamp.app/Contents/MacOS/Switchlamp\" --quit"]

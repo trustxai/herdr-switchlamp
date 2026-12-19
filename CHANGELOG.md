@@ -1,0 +1,35 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
+project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-19
+
+First public release.
+
+### Added
+
+- A floating window with every herdr agent, drawn from `switchboard --watch --json`: the agents of
+  this Mac and of every machine saved in herdr, in Switchboard's priority order, with herdr's theme
+  palette and a terminal font, over every Space and full-screen app, without taking focus.
+- Two modes: compact, like herdr's agent panel (two lines per agent), and a table with one line per
+  agent (status, machine, workspace, tab, pane). A click on the header switches them; the list
+  scrolls under a fixed header.
+- A click on a row opens a preview of that session's last lines, in color, from
+  `switchboard --preview`. The preview is a normal window: resize it from any edge, move it, and
+  it stays where you left it.
+- A double click runs `switchboard --goto` to bring the herdr window to that agent.
+- "Mark as seen" (a row) and "Mark all done as seen" (menu bar), which send
+  `{"ack": "<row id>"}` to the running stream.
+- A show/hide shortcut, ⌃⌥⌘L by default and set with `defaults write com.trustxai.switchlamp
+  hotkey`, plus the `toggle` and `quit` plugin actions; a menu bar item counts the agents that
+  want you.
+- A Switchboard older than 0.3.0 is reported in the window, with the command that updates it.
+- `demo`, which runs Switchboard with its example agents.
+
+[Unreleased]: https://github.com/trustxai/herdr-switchlamp/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/trustxai/herdr-switchlamp/releases/tag/v0.1.0

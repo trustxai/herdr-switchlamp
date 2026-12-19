@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# Least privilege: no job needs more than reading the repository.
+permissions:
+  contents: read
+
+# A new push to a pull request (or to main) cancels the run it supersedes.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build and test (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Swift version
+        run: swift --version
+
+      - name: Test the core
+        run: swift test
+
+      # The same script herdr runs on `herdr plugin install`.
+      - name: Build the app
+        run: sh scripts/build-app.sh
+
+      - name: Check the app bundle
+        run: |
+          test -x dist/Switchlamp.app/Contents/MacOS/Switchlamp
+          plutil -lint dist/Switchlamp.app/Contents/Info.plist
+          codesign --verify --verbose dist/Switchlamp.app

@@ -1,0 +1,156 @@
+# Switchlamp
+
+Every [herdr](https://herdr.dev) agent in a small floating window on your Mac, in the same
+priority order as herdr's agent panel: what is blocked first, then what finished, then what
+is working, then the idle ones.
+
+Telephone operators did not wait for a bell: each line on the switchboard had a lamp that lit
+up when someone called. Switchlamp is that lamp panel for your agents. Put it on the screen
+next to you and you see an agent finish without switching tabs, Spaces, or listening for the
+sound.
+
+- **Floats everywhere**: over every Space and over full-screen apps, and it never takes focus.
+- **Looks like herdr**: two lines per agent (`● machine · workspace · tab` / agent), the
+  colors of your herdr theme and a terminal font.
+- **Every machine**: the agents of this Mac and of every machine saved in herdr
+  (`herdr machine add`), in one list, as [Switchboard](https://github.com/trustxai/herdr-switchboard)
+  orders them.
+- **Peek, then jump**: a click shows the session's last lines; a double click brings your herdr
+  window to that agent.
+- **Read-only**: it never sends anything to an agent; a double click only moves your herdr
+  window.
+
+<p>
+  <img src="docs/compact.png" width="256" alt="Compact mode: two lines per agent, as in herdr's agent panel, blocked first, then done, working and idle">
+  &nbsp;
+  <img src="docs/table.png" width="560" alt="Table mode: one line per agent with status, machine, workspace, tab and pane">
+</p>
+
+The images show Switchboard's example agents (the `demo` setting, below).
+
+## Requirements
+
+- macOS 13.5 or newer, and the Xcode Command Line Tools 15 or newer (`xcode-select --install`),
+  for Swift 5.9: herdr builds the app from source when it installs the plugin.
+- herdr 0.9.5 or newer.
+- [Switchboard](https://github.com/trustxai/herdr-switchboard) 0.3.0 or newer, which reads the
+  agents of every machine and decides their order and what is `done`. With an older one the
+  window says so and waits for the update.
+
+## Install
+
+```sh
+herdr plugin install trustxai/herdr-switchboard   # if you do not have it yet
+herdr plugin update trustxai.switchboard          # if you do: Switchlamp needs 0.3.0 or newer
+herdr plugin install trustxai/herdr-switchlamp
+herdr plugin action invoke toggle --plugin trustxai.switchlamp
+```
+
+The window opens at the top right of your second screen (or the only one). Drag it anywhere;
+it remembers where.
+
+The first time you double-click a row, macOS asks whether Switchlamp may control Ghostty: the jump
+types herdr's navigator keys into your herdr window through it. Allow it once. The app is built on
+your Mac and signed there, so after an update macOS may ask again.
+
+The app's own shortcut (⌃⌥⌘L, below) works from any app. You can also bind the toggle action
+in herdr, in `~/.config/herdr/config.toml`:
+
+```toml
+[[keys.command]]
+key = "prefix+l"
+type = "plugin_action"
+command = "trustxai.switchlamp.toggle"
+description = "switchlamp"
+```
+
+A herdr key runs its action on the machine the herdr window is showing. So this one works while
+the window shows this Mac, and does nothing while it shows a saved machine, which does not have
+Switchlamp (it is a macOS app). Use the app's shortcut there.
+
+## Use
+
+| | |
+|---|---|
+| Click a row | a preview of that session (its last lines, in color) opens beside the lamp; click again to close it |
+| Double-click a row | jump to that agent in your herdr window |
+| Right-click a row | jump, preview, mark as seen, or switch the mode |
+| Click the header | switch between compact (herdr's panel, two lines per agent) and table (one line per agent: status, machine, workspace, tab, pane) |
+| Scroll | the rest of the agents; the header stays |
+| Drag the window | move it (the position is kept) |
+| ⌃⌥⌘L (configurable) | show or hide it, from any app |
+| The preview window | a normal window: resize it from any edge or corner, move it by its top bar. Once moved or resized it stays where you left it (remembered) and no longer follows the lamp; the menu bar's "Put the preview next to the lamp" docks it again |
+| Menu bar `○` / `● N` / `◌` | N agents want you (blocked or done); `◌` means the rows are not live. The menu shows/hides it, switches the mode, marks every done agent as seen, moves it to the other screen, quits |
+
+<img src="docs/preview.png" width="710" alt="The preview window: the last lines of one session, in the terminal's colors">
+
+**Mark as seen.** A `done` row stays done until Switchboard knows you saw that work: you jumped to
+it (from here or from Switchboard's popup), or you opened the popup on its tab. herdr's own panel
+can show such work as seen earlier, for example after its window attaches again. "Mark as seen"
+(one row) and "Mark all done as seen" (menu bar) line the window up with it. They last while
+Switchlamp's connection to Switchboard runs: after a restart of Switchlamp or of that connection,
+those rows show `done` again until you jump to them.
+
+A machine that never answered shows as one gray `offline` row; one that is slow shows its
+cached rows and its age at the bottom. If Switchboard itself stops, the last rows stay dimmed
+with the reason at the bottom until it is back.
+
+## Settings
+
+Everything has a default. To change one:
+
+```sh
+defaults write com.trustxai.switchlamp columns -int 40       # compact width, in columns (34)
+defaults write com.trustxai.switchlamp maxAgents -int 20     # compact rows before scrolling (12)
+defaults write com.trustxai.switchlamp tableColumns -int 100 # table width, in columns (84)
+defaults write com.trustxai.switchlamp tableRows -int 30     # table rows before scrolling (24)
+defaults write com.trustxai.switchlamp previewLines -int 60  # lines in the preview (40)
+defaults write com.trustxai.switchlamp theme dracula         # palette (herdr's theme)
+defaults write com.trustxai.switchlamp fontName Menlo-Regular
+defaults write com.trustxai.switchlamp fontSize -float 13
+defaults write com.trustxai.switchlamp opacity -float 0.9
+defaults write com.trustxai.switchlamp hotkey "cmd+shift+space" # show/hide; "off" for none
+defaults write com.trustxai.switchlamp demo -bool true        # Switchboard's example agents
+defaults write com.trustxai.switchlamp herdrPath /path/to/herdr        # when herdr is elsewhere
+defaults write com.trustxai.switchlamp switchboardRoot /path/to/herdr-switchboard  # a checkout
+```
+
+Switchlamp looks for herdr in `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin`, and asks
+herdr where Switchboard is installed. Set `herdrPath` if herdr is somewhere else, and
+`switchboardRoot` to run another copy of Switchboard (its `bin/switchboard` is used, without
+the version check, since a checkout between releases still carries the last version number).
+
+The shortcut is modifiers and one key joined with `+`: `ctrl`, `alt` (or `opt`), `shift`,
+`cmd`, then a letter, a digit, `space`, an arrow (`left`…) or `f1`–`f20`. A function key may
+go alone (`f13`); anything else needs a modifier. If the text is not a shortcut, the default
+stays and the window says so; if another app holds it, the menu bar says so.
+
+Then quit and reopen it. Palettes: `catppuccin`, `catppuccin-latte`, `dracula`, `gruvbox`,
+`nord`, `tokyo-night`. By default it uses the one named in herdr's `[theme]`, and `catppuccin`
+for any other theme. The font defaults to the first of Hack Nerd Font, JetBrains Mono and
+Menlo that is installed.
+
+## How it works
+
+Switchlamp runs `switchboard --watch --json` and draws each document it prints
+(`switchboard-rows/1`): Switchboard reads this Mac's herdr every second and each saved machine
+every few seconds over your existing SSH connections, and prints the rows again when they
+change. A double click runs `switchboard --goto <row>`, which brings the herdr window to that
+agent and records the pick, and the preview runs `switchboard --preview <row>`. Switchlamp
+itself opens no connection: besides running Switchboard, it asks herdr where Switchboard is
+installed (`herdr plugin list`) and reads the theme name from herdr's `config.toml`.
+
+After `herdr plugin update`, quit Switchlamp (menu bar → Quit) and toggle it again so the new
+build runs.
+
+## Uninstall
+
+```sh
+herdr plugin action invoke quit --plugin trustxai.switchlamp
+herdr plugin uninstall trustxai.switchlamp
+defaults delete com.trustxai.switchlamp
+```
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).

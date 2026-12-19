@@ -1,0 +1,1 @@
+{"schema": "switchboard-rows/1", "machines": [{"id": "", "label": "laptop", "state": "weird"}, {"label": "no-id"}], "rows": [{"id": "x", "kind": "agent", "status": "sleeping", "machine": "laptop", "workspace": "w", "tab": "t"}, {"kind": "agent"}, {"id": "y", "kind": "robot", "status": "idle"}]}

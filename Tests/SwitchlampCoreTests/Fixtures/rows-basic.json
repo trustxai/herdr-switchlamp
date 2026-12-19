@@ -1,0 +1,15 @@
+{"schema": "switchboard-rows/1", "ts": 1797567615.2, "version": "0.3.0", "error": null,
+ "machines": [
+  {"id": "", "label": "laptop", "state": "ok", "age": null},
+  {"id": "m_build", "label": "build-box", "state": "ok", "age": null},
+  {"id": "m_gpu", "label": "gpu", "state": "stale", "age": "40 s"},
+  {"id": "m_new", "label": "new-vm", "state": "pending", "age": null},
+  {"id": "m_old", "label": "old-vm", "state": "down", "age": null}
+ ],
+ "rows": [
+  {"id": "m_build|a|w1:p1|w1:t1", "kind": "agent", "status": "blocked", "machine_id": "m_build", "machine": "build-box", "workspace": "api", "tab": "Migrations", "tab_named": true, "pane": "", "agent": "claude", "title": "Approve rm?", "cwd": "~/src/api"},
+  {"id": "|a|w2:p1|w2:t1", "kind": "agent", "status": "done", "machine_id": "", "machine": "laptop", "workspace": "web", "tab": "Checkout", "tab_named": true, "pane": "", "agent": "codex", "title": "", "cwd": "~/src/web"},
+  {"id": "m_build|a|w3:p2|w3:t1", "kind": "agent", "status": "working", "machine_id": "m_build", "machine": "build-box", "workspace": "infra", "tab": "2", "tab_named": false, "pane": "2 · reviewer", "agent": "claude", "title": "", "cwd": "~/src/infra"},
+  {"id": "m_gpu|a|w1:p1|w1:t2", "kind": "agent", "status": "idle", "machine_id": "m_gpu", "machine": "gpu", "workspace": "training", "tab": "Sweep", "tab_named": true, "pane": "", "agent": "", "title": "", "cwd": "~"},
+  {"id": "|t|w2:p2|w2:t1", "kind": "terminal", "status": "shell", "machine_id": "", "machine": "laptop", "workspace": "web", "tab": "Checkout", "tab_named": true, "pane": "2", "agent": "", "title": "zsh", "cwd": "~/src/web"}
+ ]}
