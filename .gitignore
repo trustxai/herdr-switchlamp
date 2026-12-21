@@ -3,3 +3,11 @@ dist/
 .swiftpm/
 *.xcodeproj/
 .DS_Store
+
+# Demo video (docs/video): everything its pipeline downloads or generates
+docs/video/out/
+docs/video/remotion/node_modules/
+docs/video/remotion/build/
+docs/video/remotion/public/
+docs/video/remotion/src/schedule.json
+__pycache__/

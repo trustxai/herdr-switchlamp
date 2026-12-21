@@ -1,0 +1,163 @@
+{
+  "title": "Switchlamp",
+  "kicker": "a herdr plugin for macOS",
+  "tagline": "See an agent finish without switching tabs or Spaces",
+  "install": "herdr plugin install trustxai/herdr-switchlamp",
+  "footer": "github.com/trustxai/herdr-switchlamp \u00b7 Apache-2.0 \u00b7 macOS",
+  "footage": {
+    "width": 1792,
+    "height": 880
+  },
+  "fitted_footage": "terminal-timed.mov",
+  "fps": 30,
+  "lead": 0.15,
+  "gap": 0.3,
+  "camera": {
+    "move": 0.9,
+    "free": true
+  },
+  "theme": {
+    "bg": "#12121c",
+    "bg2": "#232532",
+    "bar": "#0e0f15",
+    "frame": "#3a3c4e",
+    "fg": "#f8f8f2",
+    "dim": "#c5c8de",
+    "muted": "#6272a4",
+    "accent": "#8be9fd",
+    "kicker": "#bd93f9",
+    "dots": [
+      "#ff5555",
+      "#f1fa8c",
+      "#50fa7b"
+    ],
+    "desktop": "radial-gradient(1100px 700px at 18% 12%, rgba(124,92,255,0.32) 0%, rgba(124,92,255,0) 60%), radial-gradient(1000px 800px at 88% 92%, rgba(40,160,200,0.26) 0%, rgba(40,160,200,0) 60%), linear-gradient(160deg, #191a2b 0%, #10111a 55%, #0b0c12 100%)"
+  },
+  "voice": {
+    "model": "eleven_v4",
+    "settings": {
+      "stability": 0.3,
+      "similarity_boost": 0.6,
+      "style": 0.35,
+      "use_speaker_boost": true,
+      "speed": 1.05
+    }
+  },
+  "intro": {
+    "line": {
+      "id": "v0-intro",
+      "text": "Switchlamp, a plugin for herdr."
+    }
+  },
+  "beats": [
+    {
+      "f0": 2.0,
+      "f1": 7.9,
+      "line": {
+        "id": "v1-list",
+        "text": "Every herdr agent, on every machine, in a small floating window."
+      },
+      "caption": "Every herdr agent, in a small floating window",
+      "shot": {
+        "s": 1.0,
+        "fx": 0.5,
+        "fy": 0.5
+      },
+      "moves": [
+        {
+          "at": 3.4,
+          "s": 1.2,
+          "fx": 0.853,
+          "fy": 0.457
+        }
+      ]
+    },
+    {
+      "f0": 7.9,
+      "f1": 13.2,
+      "line": {
+        "id": "v2-done",
+        "text": "When an agent finishes, it turns cyan and moves up."
+      },
+      "caption": "An agent finishes: it turns cyan and moves up",
+      "shot": {
+        "s": 1.2,
+        "fx": 0.853,
+        "fy": 0.457
+      },
+      "boxes": [
+        {
+          "from": 0.8,
+          "x": 0.712,
+          "y": 0.29,
+          "w": 0.284,
+          "h": 0.07
+        }
+      ]
+    },
+    {
+      "f0": 14.3,
+      "f1": 18.6,
+      "line": {
+        "id": "v3-live",
+        "text": "It updates live, with what's blocked on top."
+      },
+      "caption": "It updates live, blocked ones first",
+      "shot": {
+        "s": 1.2,
+        "fx": 0.853,
+        "fy": 0.457
+      }
+    },
+    {
+      "f0": 19.3,
+      "f1": 24.6,
+      "line": {
+        "id": "v4-preview",
+        "text": "Click a row to read its last lines."
+      },
+      "caption": "Click a row: its last lines, in color",
+      "shot": {
+        "s": 1.0,
+        "fx": 0.5,
+        "fy": 0.5
+      }
+    },
+    {
+      "f0": 26.8,
+      "f1": 32.6,
+      "line": {
+        "id": "v5-table",
+        "text": "Or switch to a table, one line per agent."
+      },
+      "caption": "Or a table: one line per agent, with the pane",
+      "shot": {
+        "s": 1.0,
+        "fx": 0.5,
+        "fy": 0.5
+      },
+      "moves": [
+        {
+          "at": 0.25,
+          "s": 1.2,
+          "fx": 0.853,
+          "fy": 0.457
+        },
+        {
+          "at": 2.15,
+          "s": 1.3,
+          "fx": 0.656,
+          "fy": 0.368
+        }
+      ]
+    }
+  ],
+  "end": {
+    "line": {
+      "id": "v6-end",
+      "text": "Double-click to jump there. Free and open source, link below."
+    }
+  },
+  "frame": false,
+  "alpha": true
+}

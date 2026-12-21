@@ -1,0 +1,16 @@
+{
+  "name": "terminal-demo-video",
+  "private": true,
+  "version": "0.0.0",
+  "scripts": {
+    "still": "remotion still src/index.jsx Demo",
+    "render": "remotion render src/index.jsx Demo"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.543",
+    "@remotion/google-fonts": "4.0.543",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.543"
+  }
+}
