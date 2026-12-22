@@ -38,7 +38,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var pillView: PillView!
     private var pillBox: NSView!
     private var collapseItem: NSMenuItem!
-    private var autoItem: NSMenuItem!
     /// What is on screen now: the pill (true) or the lamp.
     private var collapsed = false
     /// With autoCollapse on: the user collapsed (true) or expanded (false) it by hand since the
@@ -58,11 +57,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         view.onSelect = { [weak self] id in self?.select(id) }
         view.onJump = { [weak self] id in self?.jump(id) }
         view.onHeader = { [weak self] in self?.switchMode() }
-        view.onCollapse = { [weak self] in self?.collapseByHand() }
+        view.onCollapse = { [weak self] in
+            // The second click of a double click on the `–` must not expand it again.
+            self?.pillView.ignoreClicks(for: 0.5)
+            self?.collapseByHand()
+        }
         view.onMenu = { [weak self] id, event in self?.menu(for: id, event: event) }
         view.onDragStart = { [weak self] in self?.dragStarted() }
         UserDefaults.standard.removeObject(forKey: "origin")  // the pre-topLeft key
-        UserDefaults.standard.removeObject(forKey: "collapse")  // 0.2's automatic collapse, now autoCollapse
+        migrateCollapse()
 
         preview = Preview(theme: theme, opacity: settings.opacity, lines: settings.previewLines)
         preview.onClose = { [weak self] in self?.previewClosed() }
@@ -101,7 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let toggleItem = menu.addItem(withTitle: "Show / Hide", action: #selector(toggle), keyEquivalent: "")
         modeItem = menu.addItem(withTitle: "", action: #selector(switchMode), keyEquivalent: "")
         collapseItem = menu.addItem(withTitle: "Collapse to one line", action: #selector(toggleCollapsed), keyEquivalent: "")
-        autoItem = menu.addItem(withTitle: autoTitle, action: #selector(toggleAutoCollapse), keyEquivalent: "")
+        menu.addItem(withTitle: autoTitle, action: #selector(toggleAutoCollapse), keyEquivalent: "")
         menu.addItem(withTitle: "Mark all done as seen", action: #selector(markAllSeen), keyEquivalent: "")
         menu.addItem(withTitle: "Move to the other screen", action: #selector(resetPosition), keyEquivalent: "")
         menu.addItem(withTitle: "Put the preview next to the lamp", action: #selector(dockPreview), keyEquivalent: "")
@@ -444,7 +447,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     // MARK: actions
 
     /// Show or hide, from the shortcut, the menu bar or the plugin action: the lamp or the pill,
-    /// whichever the frontmost app calls for.
+    /// whichever is up.
     @objc func toggle() {
         settings.visible = !(panel.isVisible || pillPanel.isVisible)
         applyVisibility()
@@ -456,7 +459,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         // The screen of what is on it now: the pill while collapsed (the lamp is ordered out).
         let shown = collapsed ? pillPanel.frame : panel.frame
         let center = NSPoint(x: shown.midX, y: shown.midY)
-        if screens.count > 1, let i = screens.firstIndex(where: { $0.frame.contains(center) }) {
+        let overlap = { (s: NSScreen) -> CGFloat in
+            let r = s.frame.intersection(shown)
+            return r.isNull ? 0 : r.width * r.height
+        }
+        // The screen holding its center; with the center off every screen, the one it covers most.
+        let current = screens.firstIndex(where: { $0.frame.contains(center) })
+            ?? screens.indices.max(by: { overlap(screens[$0]) < overlap(screens[$1]) })
+        if screens.count > 1, let i = current {
             let v = screens[(i + 1) % screens.count].visibleFrame
             move { panel.setFrameOrigin(NSPoint(x: v.maxX - panel.frame.width - 16, y: v.maxY - panel.frame.height - 16)) }
             settings.topLeft = NSPoint(x: panel.frame.minX, y: panel.frame.maxY)  // asked from the menu
@@ -483,6 +493,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     // MARK: the pill
 
+    /// 0.2 collapsed by itself unless `collapse` was off. A 0.2 user who named other terminals in
+    /// `collapseApps` relied on that: they keep it as `autoCollapse`. Everyone else starts by hand.
+    /// Once: `migratedTo` marks it done, so a 0.3 user who sets `collapseApps` later is not
+    /// switched to collapsing by itself.
+    private func migrateCollapse() {
+        let d = UserDefaults.standard
+        guard d.integer(forKey: "migratedTo") < 3 else { return }
+        defer { d.set(3, forKey: "migratedTo") }
+        let oldOn: Bool
+        switch d.object(forKey: "collapse") {
+        case let on as Bool: oldOn = on
+        case let text as String: oldOn = !["false", "no", "0", "off"].contains(text.lowercased())
+        default: oldOn = true
+        }
+        if d.object(forKey: "autoCollapse") == nil, oldOn, d.object(forKey: "collapseApps") != nil {
+            settings.autoCollapse = true
+        }
+        d.removeObject(forKey: "collapse")
+    }
+
     private var autoTitle: String {
         settings.collapseApps == Collapse.defaultApps
             ? "Collapse by itself while Ghostty is in front"
@@ -491,7 +521,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     private func makePill(theme: Theme) {
         pillView = PillView(theme: theme)
-        pillView.onClick = { [weak self] in self?.expandByHand() }
+        pillView.onClick = { [weak self] in
+            // The second click of a double click on the pill must not land on a row of the lamp.
+            self?.view.ignoreClicks(for: 0.5)
+            self?.expandByHand()
+        }
         pillView.onDragStart = { [weak self] in
             self?.dragStarted(save: { [weak self] in
                 guard let self = self else { return }
@@ -597,24 +631,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     }
 
     /// The user's choice: kept in the settings, or, collapsing by itself, until another app
-    /// comes to the front.
+    /// comes to the front. It also shows it: "Expand the lamp" from the menu bar while hidden
+    /// must not leave nothing on screen.
     private func setCollapsed(_ value: Bool) {
         activationWork?.cancel()
         if settings.autoCollapse { byHand = value } else { settings.collapsed = value }
+        settings.visible = true
         applyVisibility()
     }
 
     /// The pill, from a click on the lamp's `–` or a menu.
     @objc private func collapseByHand() {
-        // The second click of a double click on the `–` must not expand it again.
-        pillView.ignoreClicks(for: 0.5)
         setCollapsed(true)
     }
 
     /// The lamp, from a click on the pill or a menu.
     @objc private func expandByHand() {
-        // The second click of a double click on the pill must not land on a row of the lamp.
-        view.ignoreClicks(for: 0.5)
         setCollapsed(false)
     }
 

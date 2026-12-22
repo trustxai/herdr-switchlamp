@@ -10,7 +10,7 @@ import SwitchlampCore
 /// selects a row (the app opens its preview), two clicks jump to it, a right click opens a menu
 /// (anywhere), a click on the header switches the mode, and the `–` at its right end collapses
 /// the lamp to the pill.
-final class RowsView: NSView {
+final class RowsView: NSView, NSViewToolTipOwner {
     var theme: Theme { didSet { measure(); needsDisplay = true } }
     var mode: Settings.Mode { didSet { offset = 0; needsDisplay = true } }
     var columns: Int { didSet { needsDisplay = true } }
@@ -79,9 +79,15 @@ final class RowsView: NSView {
         updateToolTips()
     }
 
+    /// AppKit does not retain a tooltip's owner, so the view itself answers it.
     private func updateToolTips() {
         removeAllToolTips()
-        addToolTip(collapseRect, owner: "Collapse to one line" as NSString, userData: nil)
+        addToolTip(collapseRect, owner: self, userData: nil)
+    }
+
+    func view(_ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint,
+              userData data: UnsafeMutableRawPointer?) -> String {
+        "Collapse to one line"
     }
 
     private var rowGap: CGFloat { mode == .compact ? 3 : 1 }
@@ -299,11 +305,11 @@ final class RowsView: NSView {
         if let until = ignoreUntil, Date() < until { return }
         let p = convert(event.locationInWindow, from: nil)
         if collapseRect.contains(p) {
-            if event.clickCount == 1 {
-                collapseHovered = false  // the lamp hides: no hover left when it comes back
-                needsDisplay = true
-                onCollapse?()
-            }
+            // Any click: after a click on the header, the next one on the `–` counts as a
+            // double click. Once collapsed the lamp is gone, so a double click cannot repeat it.
+            collapseHovered = false  // the lamp hides: no hover left when it comes back
+            needsDisplay = true
+            onCollapse?()
             return
         }
         if headerRect.contains(p) {

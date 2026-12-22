@@ -15,7 +15,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   expands or collapses the window, and the choice survives a restart. With two screens, a click
   on an app on the other screen used to expand a collapsed lamp.
 - Collapsing by itself while Ghostty is in front is now opt-in (`autoCollapse`, off by default),
-  from the menu bar or the pill's menu. 0.2's `collapse` setting is dropped.
+  from the menu bar or the pill's menu. 0.2's `collapse` setting is dropped; a 0.2 user who set
+  `collapseApps` (and did not turn `collapse` off) keeps collapsing by itself.
 - "Move to the other screen" keeps the lamp collapsed or expanded as it was.
 
 ### Added
@@ -61,6 +62,7 @@ First public release.
 - A Switchboard older than 0.3.0 is reported in the window, with the command that updates it.
 - `demo`, which runs Switchboard with its example agents.
 
-[Unreleased]: https://github.com/trustxai/herdr-switchlamp/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/trustxai/herdr-switchlamp/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/trustxai/herdr-switchlamp/releases/tag/v0.3.0
 [0.2.0]: https://github.com/trustxai/herdr-switchlamp/releases/tag/v0.2.0
 [0.1.0]: https://github.com/trustxai/herdr-switchlamp/releases/tag/v0.1.0

@@ -78,7 +78,7 @@ Switchlamp (it is a macOS app). Use the app's shortcut there.
 |---|---|
 | Click a row | a preview of that session (its last lines, in color) opens beside the lamp; click again to close it |
 | Double-click a row | jump to that agent in your herdr window |
-| Right-click a row | jump, preview, mark as seen, collapse, or switch the mode |
+| Right-click a row | jump, preview, mark as seen (one or every done agent), collapse, switch the mode, or hide |
 | Right-click elsewhere | collapse, switch the mode, mark every done agent as seen, or hide |
 | Click the header | switch between compact (herdr's panel, two lines per agent) and table (one line per agent: status, machine, workspace, tab, pane) |
 | Click `–` (header, right end) | collapse to the pill |
