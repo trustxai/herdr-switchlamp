@@ -66,6 +66,30 @@ struct Settings {
         }
     }
 
+    /// Collapse to the one-line pill while one of `collapseApps` is in front (herdr's terminal):
+    /// there the full lamp would only cover the agents you are already looking at.
+    var collapse: Bool {
+        get { d.object(forKey: "collapse") as? Bool ?? true }
+        nonmutating set { d.set(newValue, forKey: "collapse") }
+    }
+    /// Bundle identifiers of the apps that collapse it. Default: Ghostty.
+    var collapseApps: [String] {
+        let apps = (d.array(forKey: "collapseApps") as? [String] ?? []).filter { !$0.isEmpty }
+        return apps.isEmpty ? Collapse.defaultApps : apps
+    }
+
+    /// The pill's top-left corner, where the user left it; nil: where the lamp is.
+    var pillTopLeft: NSPoint? {
+        get {
+            guard let s = d.string(forKey: "pillTopLeft") else { return nil }
+            let p = NSPointFromString(s)
+            return p == .zero && s != "{0, 0}" ? nil : p
+        }
+        nonmutating set {
+            if let p = newValue { d.set(NSStringFromPoint(p), forKey: "pillTopLeft") } else { d.removeObject(forKey: "pillTopLeft") }
+        }
+    }
+
     var visible: Bool {
         get { d.object(forKey: "visible") as? Bool ?? true }
         nonmutating set { d.set(newValue, forKey: "visible") }

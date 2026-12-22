@@ -32,9 +32,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var jumping = false
     private var previewTimer: Timer?
     private var previewReading = false
+    private var theme: Theme!
+    /// The collapsed lamp: one line with the counts, while herdr's terminal is in front.
+    private var pillPanel: LampPanel!
+    private var pillView: PillView!
+    private var pillBox: NSView!
+    private var collapseItem: NSMenuItem!
+    private var collapsed = false
+    /// The user opened the lamp from the pill: it stays open until another app comes to the front.
+    private var openedByHand = false
+    private var frontmost: String?
+    private var lastPill: Pill?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let theme = Theme.load(settings: settings)
+        self.theme = theme
         let mode = settings.mode
         view = RowsView(theme: theme, mode: mode, columns: columns(for: mode), visibleRows: rows(for: mode))
         view.onSelect = { [weak self] id in self?.select(id) }
@@ -72,7 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         box.addSubview(view)
         panel.contentView = box
         place()
-        if settings.visible { panel.orderFrontRegardless() }
+        makePill(theme: theme)
 
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         status.button?.title = "○"
@@ -80,6 +92,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let menu = NSMenu()
         let toggleItem = menu.addItem(withTitle: "Show / Hide", action: #selector(toggle), keyEquivalent: "")
         modeItem = menu.addItem(withTitle: "", action: #selector(switchMode), keyEquivalent: "")
+        collapseItem = menu.addItem(withTitle: collapseTitle, action: #selector(toggleCollapse), keyEquivalent: "")
         menu.addItem(withTitle: "Mark all done as seen", action: #selector(markAllSeen), keyEquivalent: "")
         menu.addItem(withTitle: "Move to the other screen", action: #selector(resetPosition), keyEquivalent: "")
         menu.addItem(withTitle: "Put the preview next to the lamp", action: #selector(dockPreview), keyEquivalent: "")
@@ -113,6 +126,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                                                name: NSApplication.didChangeScreenParametersNotification, object: nil)
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(didWake),
                                                           name: NSWorkspace.didWakeNotification, object: nil)
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(appActivated(_:)),
+                                                          name: NSWorkspace.didActivateApplicationNotification, object: nil)
+        frontmost = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        collapseItem.state = settings.collapse ? .on : .off
+        applyVisibility()
 
         watcher = SwitchboardWatcher(settings: settings)
         watcher.onDocument = { [weak self] doc in
@@ -149,6 +167,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let layout = Layout.make(lastDocument, message: lastDocument == nil ? problem : nil,
                                  stale: lastDocument == nil ? nil : problem)
         view.layout = layout
+        // The pill: the same counts, and a flash when more agents are blocked or done while it
+        // is all there is on screen.
+        let pill = Pill.make(layout)
+        if collapsed, pillPanel.isVisible, let status = Pill.flash(from: lastPill, to: pill) { flashPill(status) }
+        lastPill = pill
+        pillView.pill = pill
+        resizePill()
         // The row whose preview is open went away (the pane closed): close the preview.
         if let open = preview.rowID, !layout.entries.contains(where: { $0.id == open }) {
             preview.hide()
@@ -354,7 +379,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     /// performDrag returns at once, the window server moves the panel afterwards, and the view
     /// gets no mouseUp: the drag ends when the left button is no longer down, however long it
     /// took or paused, and the place is saved then.
-    private func dragStarted() {
+    private func dragStarted(save: (() -> Void)? = nil) {
         userDragging = true
         dragWatch?.invalidate()
         let started = Date()
@@ -365,7 +390,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             t.invalidate()
             // The last move can land just after the release.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                self.saveTopLeft()
+                if let save = save { save() } else { self.saveTopLeft() }
                 self.userDragging = false
             }
         }
@@ -377,6 +402,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     @objc private func screensChanged() {
         place()
+        placePill()
     }
 
     @objc private func didWake() {
@@ -385,15 +411,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     // MARK: actions
 
+    /// Show or hide, from the shortcut, the menu bar or the plugin action: the lamp or the pill,
+    /// whichever the frontmost app calls for.
     @objc func toggle() {
-        if panel.isVisible {
-            panel.orderOut(nil)
-            if preview.isOpen { preview.hide(); previewClosed() }
-            settings.visible = false
-        } else {
-            panel.orderFrontRegardless()
-            settings.visible = true
-        }
+        settings.visible = !(panel.isVisible || pillPanel.isVisible)
+        applyVisibility()
     }
 
     @objc private func resetPosition() {
@@ -407,8 +429,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         move { panel.setFrameOrigin(NSPoint(x: v.maxX - panel.frame.width - 16, y: v.maxY - panel.frame.height - 16)) }
         settings.topLeft = NSPoint(x: panel.frame.minX, y: panel.frame.maxY)  // asked from the menu
         preview.follow(lamp: panel.frame)
-        panel.orderFrontRegardless()
+        // Asked from the menu: show the lamp itself, also while the pill would be up.
         settings.visible = true
+        openedByHand = true
+        applyVisibility()
     }
 
     /// The preview goes back next to the lamp and follows it again.
@@ -419,5 +443,149 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     @objc func quit() {
         NSApp.terminate(nil)
+    }
+
+    // MARK: the pill
+
+    private var collapseTitle: String {
+        settings.collapseApps == Collapse.defaultApps
+            ? "Collapse to one line while Ghostty is in front"
+            : "Collapse to one line while the terminal is in front"
+    }
+
+    private func makePill(theme: Theme) {
+        pillView = PillView(theme: theme)
+        pillView.onClick = { [weak self] in self?.openFromPill() }
+        pillView.onDragStart = { [weak self] in
+            self?.dragStarted(save: { [weak self] in
+                guard let self = self else { return }
+                self.settings.pillTopLeft = NSPoint(x: self.pillPanel.frame.minX, y: self.pillPanel.frame.maxY)
+            })
+        }
+        pillView.onMenu = { [weak self] event in self?.pillMenu(event) }
+        let size = pillView.contentSize
+        pillPanel = LampPanel(contentRect: NSRect(origin: .zero, size: size),
+                              styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        pillPanel.level = .floating
+        pillPanel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .stationary]
+        pillPanel.hidesOnDeactivate = false
+        pillPanel.isFloatingPanel = true
+        pillPanel.isOpaque = false
+        pillPanel.backgroundColor = .clear
+        pillPanel.hasShadow = true
+        pillBox = NSView(frame: NSRect(origin: .zero, size: size))
+        pillBox.wantsLayer = true
+        pillBox.layer?.backgroundColor = theme.background.withAlphaComponent(settings.opacity).cgColor
+        pillBox.layer?.cornerRadius = size.height / 2
+        pillBox.layer?.borderWidth = 1
+        pillBox.layer?.borderColor = theme.hover.cgColor
+        pillBox.autoresizesSubviews = true
+        pillView.frame = pillBox.bounds
+        pillView.autoresizingMask = [.width, .height]
+        pillBox.addSubview(pillView)
+        pillPanel.contentView = pillBox
+        placePill()
+    }
+
+    /// Where the user left it, while that is on a screen; else where the lamp's top left is.
+    private func placePill() {
+        guard pillPanel != nil, !NSScreen.screens.isEmpty else { return }
+        let size = pillView.contentSize
+        var tl = settings.pillTopLeft ?? NSPoint(x: panel.frame.minX, y: panel.frame.maxY)
+        if !NSScreen.screens.contains(where: { $0.visibleFrame.contains(NSPoint(x: tl.x + 10, y: tl.y - 10)) }) {
+            tl = NSPoint(x: panel.frame.minX, y: panel.frame.maxY)
+        }
+        move { pillPanel.setFrame(NSRect(x: tl.x, y: tl.y - size.height, width: size.width, height: size.height), display: true) }
+    }
+
+    /// New counts change its width: from its top left, and inside the screen.
+    private func resizePill() {
+        guard pillPanel != nil else { return }
+        let size = pillView.contentSize
+        var frame = pillPanel.frame
+        guard frame.size != size else { return }
+        let top = frame.maxY
+        frame.size = size
+        frame.origin.y = top - size.height
+        if let v = (pillPanel.screen ?? NSScreen.main)?.visibleFrame, frame.maxX > v.maxX {
+            frame.origin.x = max(v.minX, v.maxX - frame.width)
+        }
+        pillBox.layer?.cornerRadius = size.height / 2
+        move { pillPanel.setFrame(frame, display: true) }
+    }
+
+    /// The lamp or the pill, as the frontmost app, the setting and a click on the pill decide;
+    /// nothing at all while hidden.
+    private func applyVisibility() {
+        collapsed = Collapse.collapsed(enabled: settings.collapse, frontmost: frontmost,
+                                       apps: settings.collapseApps, openedByHand: openedByHand)
+        guard settings.visible else {
+            panel.orderOut(nil)
+            pillPanel.orderOut(nil)
+            if preview.isOpen { preview.hide(); previewClosed() }
+            return
+        }
+        if collapsed {
+            if preview.isOpen { preview.hide(); previewClosed() }
+            panel.orderOut(nil)
+            resizePill()
+            pillPanel.orderFrontRegardless()
+        } else {
+            pillPanel.orderOut(nil)
+            panel.orderFrontRegardless()
+        }
+    }
+
+    /// Another app came to the front: a lamp opened by hand collapses again from here on.
+    @objc private func appActivated(_ note: Notification) {
+        let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+        guard let id = app?.bundleIdentifier, id != Bundle.main.bundleIdentifier else { return }
+        frontmost = id
+        openedByHand = false
+        applyVisibility()
+    }
+
+    private func openFromPill() {
+        openedByHand = true
+        applyVisibility()
+    }
+
+    @objc private func toggleCollapse() {
+        settings.collapse = !settings.collapse
+        collapseItem.state = settings.collapse ? .on : .off
+        openedByHand = false
+        applyVisibility()
+    }
+
+    private func pillMenu(_ event: NSEvent) {
+        let m = NSMenu()
+        m.addItem(withTitle: "Open the lamp", action: #selector(openFromPillMenu), keyEquivalent: "")
+        let auto = m.addItem(withTitle: collapseTitle, action: #selector(toggleCollapse), keyEquivalent: "")
+        auto.state = settings.collapse ? .on : .off
+        m.addItem(.separator())
+        m.addItem(withTitle: "Hide", action: #selector(toggle), keyEquivalent: "")
+        m.items.forEach { $0.target = self }
+        NSMenu.popUpContextMenu(m, with: event, for: pillView)
+    }
+
+    @objc private func openFromPillMenu() {
+        openFromPill()
+    }
+
+    /// Two pulses of the border in the color of what changed: the pill says so without a sound.
+    private func flashPill(_ status: Row.Status) {
+        guard let layer = pillBox.layer else { return }
+        let color = theme.color(status).cgColor
+        let normal = theme.hover.cgColor
+        let border = CAKeyframeAnimation(keyPath: "borderColor")
+        border.values = [color, normal, color, normal]
+        border.keyTimes = [0, 0.35, 0.55, 1]
+        border.duration = 1.6
+        let width = CAKeyframeAnimation(keyPath: "borderWidth")
+        width.values = [2.5, 1, 2.5, 1]
+        width.keyTimes = [0, 0.35, 0.55, 1]
+        width.duration = 1.6
+        layer.add(border, forKey: "flashColor")
+        layer.add(width, forKey: "flashWidth")
     }
 }

@@ -15,6 +15,9 @@ sound.
 - **Every machine**: the agents of this Mac and of every machine saved in herdr
   (`herdr machine add`), in one list, as [Switchboard](https://github.com/trustxai/herdr-switchboard)
   orders them.
+- **Out of the way in herdr**: while Ghostty (herdr's terminal) is in front, it collapses to a
+  one-line pill with the blocked, done and working counts, which flashes when one more agent is
+  blocked or done. Switch to another app and the full window is back.
 - **Peek, then jump**: a click shows the session's last lines; a double click brings your herdr
   window to that agent.
 - **Read-only**: it never sends anything to an agent; a double click only moves your herdr
@@ -79,8 +82,9 @@ Switchlamp (it is a macOS app). Use the app's shortcut there.
 | Scroll | the rest of the agents; the header stays |
 | Drag the window | move it (the position is kept) |
 | ⌃⌥⌘L (configurable) | show or hide it, from any app |
+| The pill | while Ghostty is in front: click it to open the window (until you switch apps), drag it to move it (it keeps its own place), right-click to open, hide, or stop collapsing |
 | The preview window | a normal window: resize it from any edge or corner, move it by its top bar. Once moved or resized it stays where you left it (remembered) and no longer follows the lamp; the menu bar's "Put the preview next to the lamp" docks it again |
-| Menu bar `○` / `● N` / `◌` | N agents want you (blocked or done); `◌` means the rows are not live. The menu shows/hides it, switches the mode, marks every done agent as seen, moves it to the other screen, quits |
+| Menu bar `○` / `● N` / `◌` | N agents want you (blocked or done); `◌` means the rows are not live. The menu shows/hides it, switches the mode, turns the collapsing on or off, marks every done agent as seen, moves it to the other screen, quits |
 
 <img src="docs/preview.png" width="710" alt="The preview window: the last lines of one session, in the terminal's colors">
 
@@ -111,6 +115,8 @@ defaults write com.trustxai.switchlamp fontSize -float 13
 defaults write com.trustxai.switchlamp opacity -float 0.9
 defaults write com.trustxai.switchlamp hotkey "cmd+shift+space" # show/hide; "off" for none
 defaults write com.trustxai.switchlamp demo -bool true        # Switchboard's example agents
+defaults write com.trustxai.switchlamp collapse -bool false   # never collapse to the pill
+defaults write com.trustxai.switchlamp collapseApps -array com.mitchellh.ghostty com.googlecode.iterm2
 defaults write com.trustxai.switchlamp herdrPath /path/to/herdr        # when herdr is elsewhere
 defaults write com.trustxai.switchlamp switchboardRoot /path/to/herdr-switchboard  # a checkout
 ```
@@ -119,6 +125,10 @@ Switchlamp looks for herdr in `~/.local/bin`, `/opt/homebrew/bin` and `/usr/loca
 herdr where Switchboard is installed. Set `herdrPath` if herdr is somewhere else, and
 `switchboardRoot` to run another copy of Switchboard (its `bin/switchboard` is used, without
 the version check, since a checkout between releases still carries the last version number).
+
+`collapseApps` lists the apps (by bundle identifier) that collapse it to the pill; the default is
+Ghostty. macOS tells which app is in front, not which of its windows, so any Ghostty window
+collapses it, not only herdr's.
 
 The shortcut is modifiers and one key joined with `+`: `ctrl`, `alt` (or `opt`), `shift`,
 `cmd`, then a letter, a digit, `space`, an arrow (`left`…) or `f1`–`f20`. A function key may

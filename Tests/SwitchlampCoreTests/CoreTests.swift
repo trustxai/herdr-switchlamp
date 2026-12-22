@@ -285,3 +285,57 @@ final class VersionTests: XCTestCase {
         XCTAssertFalse(SwitchboardVersion.isSupported([0]))
     }
 }
+
+final class PillTests: XCTestCase {
+    func layout(_ statuses: [Row.Status], live: Bool = true, message: String? = nil) -> Layout {
+        Layout(entries: [], agents: statuses.count,
+               blocked: statuses.filter { $0 == .blocked }.count,
+               done: statuses.filter { $0 == .done }.count,
+               working: statuses.filter { $0 == .working }.count,
+               footer: nil, message: message, live: live)
+    }
+
+    func testSegmentsInOrderWithoutZeros() {
+        let p = Pill.make(layout([.working, .done, .idle, .blocked, .done]))
+        XCTAssertEqual(p.segments, [Pill.Segment(status: .blocked, count: 1),
+                                    Pill.Segment(status: .done, count: 2),
+                                    Pill.Segment(status: .working, count: 1)])
+        XCTAssertNil(p.text)
+        XCTAssertEqual(Pill.make(layout([.done, .idle])).segments, [Pill.Segment(status: .done, count: 1)])
+    }
+
+    func testTextWhenNothingMoves() {
+        XCTAssertEqual(Pill.make(layout([.idle, .idle, .unknown])).text, "3 idle")
+        XCTAssertEqual(Pill.make(layout([])).text, "no agents")
+        XCTAssertEqual(Pill.make(layout([], live: false)).text, "offline")
+        XCTAssertEqual(Pill.make(layout([], live: false, message: "Switchboard not found")).text, "offline")
+        // Stale counts are kept, drawn dimmed.
+        let stale = Pill.make(layout([.done], live: false))
+        XCTAssertEqual(stale.count(.done), 1)
+        XCTAssertFalse(stale.live)
+    }
+
+    func testFlash() {
+        let base = Pill.make(layout([.done, .working, .idle]))
+        XCTAssertEqual(Pill.flash(from: base, to: Pill.make(layout([.done, .done, .idle]))), .done)
+        XCTAssertEqual(Pill.flash(from: base, to: Pill.make(layout([.done, .blocked, .idle]))), .blocked)
+        XCTAssertEqual(Pill.flash(from: base, to: Pill.make(layout([.blocked, .done, .done]))), .blocked)
+        XCTAssertNil(Pill.flash(from: base, to: Pill.make(layout([.working, .working, .idle]))))
+        XCTAssertNil(Pill.flash(from: base, to: Pill.make(layout([.idle, .working, .idle]))))
+        XCTAssertNil(Pill.flash(from: nil, to: base))
+        XCTAssertNil(Pill.flash(from: base, to: Pill.make(layout([.done, .done], live: false))))
+        XCTAssertNil(Pill.flash(from: Pill.make(layout([.idle], live: false)), to: base))
+    }
+
+    func testCollapse() {
+        let ghostty = "com.mitchellh.ghostty"
+        XCTAssertTrue(Collapse.collapsed(enabled: true, frontmost: ghostty, apps: Collapse.defaultApps, openedByHand: false))
+        XCTAssertFalse(Collapse.collapsed(enabled: true, frontmost: "com.google.Chrome", apps: Collapse.defaultApps, openedByHand: false))
+        XCTAssertFalse(Collapse.collapsed(enabled: true, frontmost: ghostty, apps: Collapse.defaultApps, openedByHand: true))
+        XCTAssertFalse(Collapse.collapsed(enabled: false, frontmost: ghostty, apps: Collapse.defaultApps, openedByHand: false))
+        XCTAssertFalse(Collapse.collapsed(enabled: true, frontmost: nil, apps: Collapse.defaultApps, openedByHand: false))
+        XCTAssertTrue(Collapse.collapsed(enabled: true, frontmost: "com.googlecode.iterm2",
+                                         apps: ["com.googlecode.iterm2"], openedByHand: false))
+    }
+}
+
