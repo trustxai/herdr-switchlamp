@@ -528,7 +528,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let top = frame.maxY
         frame.size = size
         frame.origin.y = top - size.height
-        frame.origin.x = settings.pillTopLeft?.x ?? panel.frame.minX
+        // While the user drags it, where it is: the saved place is the one before the drag.
+        frame.origin.x = userDragging ? pillPanel.frame.minX : (settings.pillTopLeft?.x ?? panel.frame.minX)
         if let v = (pillPanel.screen ?? NSScreen.main)?.visibleFrame, frame.maxX > v.maxX {
             frame.origin.x = max(v.minX, v.maxX - frame.width)
         }
