@@ -285,3 +285,97 @@ final class VersionTests: XCTestCase {
         XCTAssertFalse(SwitchboardVersion.isSupported([0]))
     }
 }
+
+final class PillTests: XCTestCase {
+    func line(_ id: String, _ status: Row.Status) -> Layout.Entry {
+        .agent(Layout.AgentLine(id: id, status: status, machine: "laptop", workspace: "w", tab: "t",
+                                tabNamed: true, agent: "claude", pane: ""))
+    }
+
+    func layout(_ statuses: [Row.Status], live: Bool = true, message: String? = nil) -> Layout {
+        Layout(entries: statuses.enumerated().map { line("a\($0.offset)", $0.element) }, agents: statuses.count,
+               blocked: statuses.filter { $0 == .blocked }.count,
+               done: statuses.filter { $0 == .done }.count,
+               working: statuses.filter { $0 == .working }.count,
+               footer: nil, message: message, live: live)
+    }
+
+    func layout(_ rows: [(String, Row.Status)], live: Bool = true) -> Layout {
+        Layout(entries: rows.map { line($0.0, $0.1) }, agents: rows.count,
+               blocked: rows.filter { $0.1 == .blocked }.count, done: rows.filter { $0.1 == .done }.count,
+               working: rows.filter { $0.1 == .working }.count, footer: nil, message: nil, live: live)
+    }
+
+    func doc(_ name: String, error: String? = nil, noRows: Bool = false) throws -> RowsDocument {
+        let url = try XCTUnwrap(Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Fixtures"))
+        var obj = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        if let error = error { obj["error"] = error }
+        if noRows { obj["rows"] = [] as [Any]; obj["machines"] = [] as [Any] }
+        return try RowsDocument.parse(line: JSONSerialization.data(withJSONObject: obj))
+    }
+
+    func testSegmentsInOrderWithoutZeros() {
+        let p = Pill.make(layout([.working, .done, .idle, .blocked, .done]), hasDocument: true)
+        XCTAssertEqual(p.segments, [Pill.Segment(status: .blocked, count: 1),
+                                    Pill.Segment(status: .done, count: 2),
+                                    Pill.Segment(status: .working, count: 1)])
+        XCTAssertNil(p.text)
+        XCTAssertEqual(Pill.make(layout([.done, .idle]), hasDocument: true).segments, [Pill.Segment(status: .done, count: 1)])
+    }
+
+    func testTextWhenNothingMoves() {
+        XCTAssertEqual(Pill.make(layout([.idle, .idle, .unknown]), hasDocument: true).text, "3 agents")
+        XCTAssertEqual(Pill.make(layout([.idle]), hasDocument: true).text, "1 agent")
+        // Stale counts are kept, drawn dimmed.
+        let stale = Pill.make(layout([.done], live: false), hasDocument: true)
+        XCTAssertEqual(stale.count(.done), 1)
+        XCTAssertFalse(stale.live)
+    }
+
+    /// Through Layout.make, as the app builds it: before the first document, an empty one, and
+    /// one with an error and rows.
+    func testThroughLayoutMake() throws {
+        XCTAssertEqual(Pill.make(Layout.make(nil), hasDocument: false).text, "waiting…")
+        XCTAssertTrue(Pill.make(Layout.make(nil), hasDocument: false).live)
+        let missing = Pill.make(Layout.make(nil, message: "Switchboard not found"), hasDocument: false)
+        XCTAssertEqual(missing.text, "offline")
+        XCTAssertFalse(missing.live)
+        XCTAssertEqual(Pill.make(Layout.make(try doc("rows-basic", noRows: true)), hasDocument: true).text, "no agents")
+        let withError = Pill.make(Layout.make(try doc("rows-basic", error: "the local herdr did not answer")), hasDocument: true)
+        XCTAssertNil(withError.text)
+        XCTAssertGreaterThan(withError.count(.blocked) + withError.count(.done) + withError.count(.working), 0)
+        // An error and no agents: the local herdr did not answer, not an idle fleet.
+        let dead = try doc("rows-error")
+        let deadPill = Pill.make(Layout.make(dead), hasDocument: true, docError: dead.error != nil)
+        XCTAssertEqual(deadPill.text, "offline")
+        XCTAssertFalse(deadPill.live)
+    }
+
+    func testFlash() {
+        let base = layout([("a", .done), ("b", .working), ("c", .idle)])
+        XCTAssertEqual(Pill.flash(from: base, to: layout([("a", .done), ("b", .done), ("c", .idle)])), .done)
+        XCTAssertEqual(Pill.flash(from: base, to: layout([("a", .done), ("b", .blocked), ("c", .idle)])), .blocked)
+        XCTAssertNil(Pill.flash(from: base, to: layout([("a", .working), ("b", .working), ("c", .idle)])))
+        XCTAssertNil(Pill.flash(from: base, to: layout([("a", .idle), ("b", .working), ("c", .idle)])))
+        // The same count, another agent: still news.
+        let blockedA = layout([("a", .blocked), ("b", .working)])
+        XCTAssertEqual(Pill.flash(from: blockedA, to: layout([("a", .working), ("b", .blocked)])), .blocked)
+        XCTAssertNil(Pill.flash(from: blockedA, to: blockedA))
+        // No earlier layout (the first document), or not live: nothing.
+        XCTAssertNil(Pill.flash(from: nil, to: base))
+        XCTAssertNil(Pill.flash(from: base, to: layout([("a", .done), ("b", .done)], live: false)))
+        XCTAssertNil(Pill.flash(from: layout([("c", .idle)], live: false), to: base))
+    }
+
+    func testCollapse() {
+        let ghostty = "com.mitchellh.ghostty"
+        XCTAssertTrue(Collapse.collapsed(enabled: true, frontmost: ghostty, apps: Collapse.defaultApps, openedByHand: false))
+        XCTAssertFalse(Collapse.collapsed(enabled: true, frontmost: "com.google.Chrome", apps: Collapse.defaultApps, openedByHand: false))
+        XCTAssertFalse(Collapse.collapsed(enabled: true, frontmost: ghostty, apps: Collapse.defaultApps, openedByHand: true))
+        XCTAssertFalse(Collapse.collapsed(enabled: false, frontmost: ghostty, apps: Collapse.defaultApps, openedByHand: false))
+        XCTAssertFalse(Collapse.collapsed(enabled: true, frontmost: nil, apps: Collapse.defaultApps, openedByHand: false))
+        XCTAssertTrue(Collapse.collapsed(enabled: true, frontmost: "com.googlecode.iterm2",
+                                         apps: ["com.googlecode.iterm2"], openedByHand: false))
+    }
+}
+

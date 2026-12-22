@@ -7,6 +7,17 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-22
+
+### Added
+
+- The pill: while Ghostty, herdr's terminal, is in front, the window collapses to one line with
+  the blocked, done and working counts, in herdr's colors, and its border flashes when one more
+  agent is blocked (red) or done (cyan). Switching to another app opens the full window again;
+  a click on the pill opens it until you switch apps. The pill keeps its own place when dragged.
+  `collapse` turns it off and `collapseApps` names other terminals; the menu bar item and the
+  pill's own menu turn it on and off.
+
 ## [0.1.0] - 2026-12-19
 
 First public release.
@@ -31,5 +42,6 @@ First public release.
 - A Switchboard older than 0.3.0 is reported in the window, with the command that updates it.
 - `demo`, which runs Switchboard with its example agents.
 
-[Unreleased]: https://github.com/trustxai/herdr-switchlamp/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/trustxai/herdr-switchlamp/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/trustxai/herdr-switchlamp/releases/tag/v0.2.0
 [0.1.0]: https://github.com/trustxai/herdr-switchlamp/releases/tag/v0.1.0
