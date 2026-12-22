@@ -28,22 +28,27 @@ public struct Pill: Equatable {
     }
 
     /// hasDocument: a document from Switchboard has arrived (before it the layout says
-    /// "waiting for Switchboard…", or the problem). Only the counts decide what is shown: a
-    /// document's own error, which the lamp shows over its rows, does not hide them.
-    public static func make(_ layout: Layout, hasDocument: Bool) -> Pill {
+    /// "waiting for Switchboard…", or the problem). docError: that document carries an error.
+    /// A document's error does not hide its counts (the lamp shows both); with no agents, it is
+    /// "offline", never "no agents", so a dead local herdr does not read as an idle fleet.
+    public static func make(_ layout: Layout, hasDocument: Bool, docError: Bool = false) -> Pill {
         let segments = [(Row.Status.blocked, layout.blocked), (.done, layout.done), (.working, layout.working)]
             .filter { $0.1 > 0 }
             .map { Segment(status: $0.0, count: $0.1) }
         let text: String?
+        var live = layout.live
         if !hasDocument {
             text = layout.live ? "waiting…" : "offline"
+        } else if docError && layout.agents == 0 {
+            text = "offline"
+            live = false
         } else if segments.isEmpty {
             // Idle or unknown: nothing that moves or wants you.
             text = layout.agents == 0 ? "no agents" : "\(layout.agents) agent" + (layout.agents == 1 ? "" : "s")
         } else {
             text = nil
         }
-        return Pill(segments: segments, live: layout.live, text: text)
+        return Pill(segments: segments, live: live, text: text)
     }
 
     public func count(_ status: Row.Status) -> Int {

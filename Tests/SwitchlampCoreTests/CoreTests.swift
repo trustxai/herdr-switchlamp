@@ -344,6 +344,11 @@ final class PillTests: XCTestCase {
         let withError = Pill.make(Layout.make(try doc("rows-basic", error: "the local herdr did not answer")), hasDocument: true)
         XCTAssertNil(withError.text)
         XCTAssertGreaterThan(withError.count(.blocked) + withError.count(.done) + withError.count(.working), 0)
+        // An error and no agents: the local herdr did not answer, not an idle fleet.
+        let dead = try doc("rows-error")
+        let deadPill = Pill.make(Layout.make(dead), hasDocument: true, docError: dead.error != nil)
+        XCTAssertEqual(deadPill.text, "offline")
+        XCTAssertFalse(deadPill.live)
     }
 
     func testFlash() {

@@ -173,7 +173,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         view.layout = layout
         // The pill: the same counts, and a flash when more agents are blocked or done while it
         // is all there is on screen.
-        let pill = Pill.make(layout, hasDocument: lastDocument != nil)
+        let pill = Pill.make(layout, hasDocument: lastDocument != nil, docError: lastDocument?.error != nil)
         if collapsed, pillPanel.isVisible, let status = Pill.flash(from: lastFlashLayout, to: layout) { flashPill(status) }
         lastFlashLayout = lastDocument == nil ? nil : layout
         pillView.pill = pill
@@ -517,7 +517,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         move { pillPanel.setFrame(NSRect(x: tl.x, y: tl.y - size.height, width: size.width, height: size.height), display: true) }
     }
 
-    /// New counts change its width: from its top left, and inside the screen.
+    /// New counts or a note change its width: from its place (the saved one, or the lamp's top
+    /// left), kept inside the screen. From the place and not the current origin, so a long note
+    /// that pushed it in from the right edge does not leave it there.
     private func resizePill() {
         guard pillPanel != nil else { return }
         let size = pillView.contentSize
@@ -526,6 +528,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let top = frame.maxY
         frame.size = size
         frame.origin.y = top - size.height
+        frame.origin.x = settings.pillTopLeft?.x ?? panel.frame.minX
         if let v = (pillPanel.screen ?? NSScreen.main)?.visibleFrame, frame.maxX > v.maxX {
             frame.origin.x = max(v.minX, v.maxX - frame.width)
         }
