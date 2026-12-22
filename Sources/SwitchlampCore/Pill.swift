@@ -27,15 +27,19 @@ public struct Pill: Equatable {
         self.text = text
     }
 
-    public static func make(_ layout: Layout) -> Pill {
+    /// hasDocument: a document from Switchboard has arrived (before it the layout says
+    /// "waiting for Switchboard…", or the problem). Only the counts decide what is shown: a
+    /// document's own error, which the lamp shows over its rows, does not hide them.
+    public static func make(_ layout: Layout, hasDocument: Bool) -> Pill {
         let segments = [(Row.Status.blocked, layout.blocked), (.done, layout.done), (.working, layout.working)]
             .filter { $0.1 > 0 }
             .map { Segment(status: $0.0, count: $0.1) }
         let text: String?
-        if layout.message != nil || (!layout.live && layout.agents == 0) {
-            text = "offline"
+        if !hasDocument {
+            text = layout.live ? "waiting…" : "offline"
         } else if segments.isEmpty {
-            text = layout.agents == 0 ? "no agents" : "\(layout.agents) idle"
+            // Idle or unknown: nothing that moves or wants you.
+            text = layout.agents == 0 ? "no agents" : "\(layout.agents) agent" + (layout.agents == 1 ? "" : "s")
         } else {
             text = nil
         }
@@ -46,13 +50,20 @@ public struct Pill: Equatable {
         segments.first { $0.status == status }?.count ?? 0
     }
 
-    /// What a change from `old` to `new` should flash: blocked when more agents wait for an
-    /// answer, else done when more finished; nil otherwise (fewer, more working, the first
-    /// counts, or counts that are not live).
-    public static func flash(from old: Pill?, to new: Pill) -> Row.Status? {
+    /// What a new layout should flash: blocked when an agent is blocked that was not before
+    /// (also when another one stopped being blocked in the same update, so the count is the
+    /// same), else done the same way; nil without an earlier layout (the first document) or when
+    /// either is not live.
+    public static func flash(from old: Layout?, to new: Layout) -> Row.Status? {
         guard let old = old, old.live, new.live else { return nil }
-        if new.count(.blocked) > old.count(.blocked) { return .blocked }
-        if new.count(.done) > old.count(.done) { return .done }
+        func ids(_ layout: Layout, _ status: Row.Status) -> Set<String> {
+            Set(layout.entries.compactMap { e -> String? in
+                if case .agent(let a) = e, a.status == status { return a.id }
+                return nil
+            })
+        }
+        if !ids(new, .blocked).subtracting(ids(old, .blocked)).isEmpty { return .blocked }
+        if !ids(new, .done).subtracting(ids(old, .done)).isEmpty { return .done }
         return nil
     }
 }

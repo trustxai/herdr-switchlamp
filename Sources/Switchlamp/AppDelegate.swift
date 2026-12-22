@@ -42,7 +42,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     /// The user opened the lamp from the pill: it stays open until another app comes to the front.
     private var openedByHand = false
     private var frontmost: String?
-    private var lastPill: Pill?
+    /// The layout the last flash was decided against; nil until the first document, so the
+    /// counts that were already there at launch do not flash.
+    private var lastFlashLayout: Layout?
+    private var activationWork: DispatchWorkItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let theme = Theme.load(settings: settings)
@@ -128,7 +131,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                                                           name: NSWorkspace.didWakeNotification, object: nil)
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(appActivated(_:)),
                                                           name: NSWorkspace.didActivateApplicationNotification, object: nil)
-        frontmost = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        frontmost = front == Bundle.main.bundleIdentifier ? nil : front
         collapseItem.state = settings.collapse ? .on : .off
         applyVisibility()
 
@@ -169,9 +173,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         view.layout = layout
         // The pill: the same counts, and a flash when more agents are blocked or done while it
         // is all there is on screen.
-        let pill = Pill.make(layout)
-        if collapsed, pillPanel.isVisible, let status = Pill.flash(from: lastPill, to: pill) { flashPill(status) }
-        lastPill = pill
+        let pill = Pill.make(layout, hasDocument: lastDocument != nil)
+        if collapsed, pillPanel.isVisible, let status = Pill.flash(from: lastFlashLayout, to: layout) { flashPill(status) }
+        lastFlashLayout = lastDocument == nil ? nil : layout
         pillView.pill = pill
         resizePill()
         // The row whose preview is open went away (the pane closed): close the preview.
@@ -211,11 +215,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     private func show(note: String, for seconds: Double = 5) {
         view.note = note
+        pillView.note = note  // also while collapsed: the pill may be all there is on screen
         resize()
+        resizePill()
         noteClear?.cancel()
         let work = DispatchWorkItem { [weak self] in
             self?.view.note = nil
+            self?.pillView.note = nil
             self?.resize()
+            self?.resizePill()
         }
         noteClear = work
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
@@ -284,6 +292,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         watcher.goto(id) { [weak self] ok, message in
             self?.jumping = false
             if !ok || !message.isEmpty { self?.show(note: message.isEmpty ? "jump failed" : message) }
+            // You are in herdr now: a lamp opened by hand from the pill collapses again.
+            if ok, let self = self, self.openedByHand {
+                self.openedByHand = false
+                self.applyVisibility()
+            }
         }
     }
 
@@ -328,6 +341,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         if item.action == #selector(markAllSeen) || item.action == #selector(menuSeen(_:)) {
             return watcher.isConnected
+        }
+        if item.action == #selector(toggleCollapse) {
+            item.state = settings.collapse ? .on : .off  // also after a `defaults write`
         }
         return true
     }
@@ -420,16 +436,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     @objc private func resetPosition() {
         let screens = NSScreen.screens
-        guard screens.count > 1, let current = panel.screen, let i = screens.firstIndex(of: current) else {
+        if screens.count > 1, let current = panel.screen, let i = screens.firstIndex(of: current) {
+            let v = screens[(i + 1) % screens.count].visibleFrame
+            move { panel.setFrameOrigin(NSPoint(x: v.maxX - panel.frame.width - 16, y: v.maxY - panel.frame.height - 16)) }
+            settings.topLeft = NSPoint(x: panel.frame.minX, y: panel.frame.maxY)  // asked from the menu
+        } else {
             settings.topLeft = nil
             place()
-            return
         }
-        let v = screens[(i + 1) % screens.count].visibleFrame
-        move { panel.setFrameOrigin(NSPoint(x: v.maxX - panel.frame.width - 16, y: v.maxY - panel.frame.height - 16)) }
-        settings.topLeft = NSPoint(x: panel.frame.minX, y: panel.frame.maxY)  // asked from the menu
         preview.follow(lamp: panel.frame)
-        // Asked from the menu: show the lamp itself, also while the pill would be up.
+        // The pill goes with it, and the lamp itself shows, also while the pill would be up.
+        settings.pillTopLeft = nil
+        placePill()
         settings.visible = true
         openedByHand = true
         applyVisibility()
@@ -487,7 +505,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         placePill()
     }
 
-    /// Where the user left it, while that is on a screen; else where the lamp's top left is.
+    /// Where the user left it, while that is on a screen; else at the lamp's top left (also
+    /// after the lamp moved: applyVisibility places it again when it collapses).
     private func placePill() {
         guard pillPanel != nil, !NSScreen.screens.isEmpty else { return }
         let size = pillView.contentSize
@@ -527,6 +546,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
         if collapsed {
             if preview.isOpen { preview.hide(); previewClosed() }
+            if settings.pillTopLeft == nil { placePill() }  // where the lamp is now
             panel.orderOut(nil)
             resizePill()
             pillPanel.orderFrontRegardless()
@@ -536,17 +556,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
     }
 
-    /// Another app came to the front: a lamp opened by hand collapses again from here on.
+    /// Another app came to the front: a lamp opened by hand collapses again from here on. An
+    /// app without a bundle identifier counts as one that does not collapse it. Applied after a
+    /// moment, so a launcher or app switcher passing through does not flicker it.
     @objc private func appActivated(_ note: Notification) {
         let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-        guard let id = app?.bundleIdentifier, id != Bundle.main.bundleIdentifier else { return }
+        let id = app?.bundleIdentifier
+        guard id != Bundle.main.bundleIdentifier else { return }
         frontmost = id
         openedByHand = false
-        applyVisibility()
+        activationWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.applyVisibility() }
+        activationWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: work)
     }
 
     private func openFromPill() {
         openedByHand = true
+        // The second click of a double click on the pill must not land on a row of the lamp.
+        view.ignoreClicks(for: 0.5)
         applyVisibility()
     }
 

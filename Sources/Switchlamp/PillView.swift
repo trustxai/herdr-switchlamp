@@ -7,6 +7,10 @@ final class PillView: NSView {
     var pill = Pill(segments: [], live: true, text: "no agents") {
         didSet { if pill != oldValue { needsDisplay = true } }
     }
+    /// A short message instead of the counts (a jump that failed, a shortcut that is taken).
+    var note: String? {
+        didSet { if note != oldValue { needsDisplay = true } }
+    }
     var onClick: (() -> Void)?
     var onDragStart: (() -> Void)?
     var onMenu: ((NSEvent) -> Void)?
@@ -34,7 +38,9 @@ final class PillView: NSView {
             out.append(NSAttributedString(string: s, attributes: [.font: bold ? theme.bold : theme.font,
                                                                   .foregroundColor: color]))
         }
-        if let t = pill.text {
+        if let n = note {
+            add(n, theme.done, bold: false)
+        } else if let t = pill.text {
             add(pill.live ? "○ " : "◌ ", theme.dim)
             add(t, theme.dim, bold: false)
         } else {

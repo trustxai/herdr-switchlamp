@@ -254,9 +254,17 @@ final class RowsView: NSView {
         }
     }
 
+    private var ignoreUntil: Date?
+
+    /// Clicks in the next `seconds` do nothing: the rest of a double click that opened the lamp.
+    func ignoreClicks(for seconds: TimeInterval) {
+        ignoreUntil = Date().addingTimeInterval(seconds)
+    }
+
     override func mouseUp(with event: NSEvent) {
         defer { downPoint = nil }
         guard !dragged else { return }
+        if let until = ignoreUntil, Date() < until { return }
         let p = convert(event.locationInWindow, from: nil)
         if headerRect.contains(p) {
             if event.clickCount == 1 { onHeader?() }

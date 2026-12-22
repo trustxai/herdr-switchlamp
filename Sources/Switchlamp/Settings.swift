@@ -69,12 +69,29 @@ struct Settings {
     /// Collapse to the one-line pill while one of `collapseApps` is in front (herdr's terminal):
     /// there the full lamp would only cover the agents you are already looking at.
     var collapse: Bool {
-        get { d.object(forKey: "collapse") as? Bool ?? true }
+        get {
+            switch d.object(forKey: "collapse") {
+            case let on as Bool: return on
+            // `defaults write … collapse false` without -bool stores text.
+            case let text as String: return !["false", "no", "0", "off"].contains(text.lowercased())
+            default: return true
+            }
+        }
         nonmutating set { d.set(newValue, forKey: "collapse") }
     }
-    /// Bundle identifiers of the apps that collapse it. Default: Ghostty.
+    /// Bundle identifiers of the apps that collapse it (an array, or one text with them
+    /// separated by commas or spaces). Default: Ghostty.
     var collapseApps: [String] {
-        let apps = (d.array(forKey: "collapseApps") as? [String] ?? []).filter { !$0.isEmpty }
+        let raw = d.object(forKey: "collapseApps")
+        let items: [String]
+        if let list = raw as? [Any] {
+            items = list.compactMap { $0 as? String }
+        } else if let text = raw as? String {
+            items = text.split(whereSeparator: { $0 == "," || $0 == " " }).map(String.init)
+        } else {
+            items = []
+        }
+        let apps = items.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         return apps.isEmpty ? Collapse.defaultApps : apps
     }
 
