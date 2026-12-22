@@ -367,15 +367,25 @@ final class PillTests: XCTestCase {
         XCTAssertNil(Pill.flash(from: layout([("c", .idle)], live: false), to: base))
     }
 
-    func testCollapse() {
+    func testCollapseByHand() {
+        // By hand: the stored choice, whatever is in front.
+        for front in ["com.mitchellh.ghostty", "com.tinyspeck.slackmacgap", nil] as [String?] {
+            XCTAssertTrue(Collapse.collapsed(auto: false, stored: true, frontmost: front, apps: Collapse.defaultApps, byHand: nil))
+            XCTAssertFalse(Collapse.collapsed(auto: false, stored: false, frontmost: front, apps: Collapse.defaultApps, byHand: nil))
+        }
+        // A leftover hand choice from the automatic mode does not count.
+        XCTAssertTrue(Collapse.collapsed(auto: false, stored: true, frontmost: nil, apps: [], byHand: false))
+    }
+
+    func testCollapseAutomatic() {
         let ghostty = "com.mitchellh.ghostty"
-        XCTAssertTrue(Collapse.collapsed(enabled: true, frontmost: ghostty, apps: Collapse.defaultApps, openedByHand: false))
-        XCTAssertFalse(Collapse.collapsed(enabled: true, frontmost: "com.google.Chrome", apps: Collapse.defaultApps, openedByHand: false))
-        XCTAssertFalse(Collapse.collapsed(enabled: true, frontmost: ghostty, apps: Collapse.defaultApps, openedByHand: true))
-        XCTAssertFalse(Collapse.collapsed(enabled: false, frontmost: ghostty, apps: Collapse.defaultApps, openedByHand: false))
-        XCTAssertFalse(Collapse.collapsed(enabled: true, frontmost: nil, apps: Collapse.defaultApps, openedByHand: false))
-        XCTAssertTrue(Collapse.collapsed(enabled: true, frontmost: "com.googlecode.iterm2",
-                                         apps: ["com.googlecode.iterm2"], openedByHand: false))
+        XCTAssertTrue(Collapse.collapsed(auto: true, stored: false, frontmost: ghostty, apps: Collapse.defaultApps, byHand: nil))
+        XCTAssertFalse(Collapse.collapsed(auto: true, stored: true, frontmost: "com.google.Chrome", apps: Collapse.defaultApps, byHand: nil))
+        XCTAssertFalse(Collapse.collapsed(auto: true, stored: false, frontmost: ghostty, apps: Collapse.defaultApps, byHand: false))
+        XCTAssertTrue(Collapse.collapsed(auto: true, stored: false, frontmost: "com.google.Chrome", apps: Collapse.defaultApps, byHand: true))
+        XCTAssertFalse(Collapse.collapsed(auto: true, stored: false, frontmost: nil, apps: Collapse.defaultApps, byHand: nil))
+        XCTAssertTrue(Collapse.collapsed(auto: true, stored: false, frontmost: "com.googlecode.iterm2",
+                                         apps: ["com.googlecode.iterm2"], byHand: nil))
     }
 }
 

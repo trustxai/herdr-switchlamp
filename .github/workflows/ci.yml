@@ -18,7 +18,11 @@ concurrency:
 jobs:
   build:
     name: build and test (macOS)
-    runs-on: macos-latest
+    # Intel, not macos-latest (arm64): on 2026-12-22 the arm64 pool dropped four runs in a row
+    # after 15 minutes without a runner ("not acquired by Runner of type hosted even after
+    # multiple attempts", with a GitHub notice about macOS arm64 capacity). The build and tests
+    # are plain SwiftPM with nothing architecture-specific; installs build on the user's Mac.
+    runs-on: macos-26-intel
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

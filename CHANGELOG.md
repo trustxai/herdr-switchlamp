@@ -7,6 +7,26 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-22
+
+### Changed
+
+- Collapsed or expanded is the user's choice and stays put: switching apps or screens no longer
+  expands or collapses the window, and the choice survives a restart. With two screens, a click
+  on an app on the other screen used to expand a collapsed lamp.
+- Collapsing by itself while Ghostty is in front is now opt-in (`autoCollapse`, off by default),
+  from the menu bar or the pill's menu. 0.2's `collapse` setting is dropped; a 0.2 user who set
+  `collapseApps` (and did not turn `collapse` off) keeps collapsing by itself.
+- "Move to the other screen" keeps the lamp collapsed or expanded as it was.
+
+### Added
+
+- A `–` at the right end of the lamp's header collapses it to the pill.
+- A right click anywhere on the lamp, not only on a row, opens a menu with "Collapse to one line",
+  the mode switch, "Mark all done as seen" and "Hide".
+- "Collapse to one line" / "Expand the lamp" in the menu bar, and "Expand the lamp" in the pill's
+  menu.
+
 ## [0.2.0] - 2026-12-22
 
 ### Added
@@ -42,6 +62,7 @@ First public release.
 - A Switchboard older than 0.3.0 is reported in the window, with the command that updates it.
 - `demo`, which runs Switchboard with its example agents.
 
-[Unreleased]: https://github.com/trustxai/herdr-switchlamp/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/trustxai/herdr-switchlamp/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/trustxai/herdr-switchlamp/releases/tag/v0.3.0
 [0.2.0]: https://github.com/trustxai/herdr-switchlamp/releases/tag/v0.2.0
 [0.1.0]: https://github.com/trustxai/herdr-switchlamp/releases/tag/v0.1.0

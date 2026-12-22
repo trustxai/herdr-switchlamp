@@ -7,9 +7,10 @@ import SwitchlampCore
 /// - table, Switchboard's popup: one line per agent, `● status machine workspace tab pane`.
 ///
 /// A window of `visibleRows` entries is shown; the wheel or trackpad scrolls it. One click
-/// selects a row (the app opens its preview), two clicks jump to it, a right click opens a menu,
-/// and a click on the header switches the mode.
-final class RowsView: NSView {
+/// selects a row (the app opens its preview), two clicks jump to it, a right click opens a menu
+/// (anywhere), a click on the header switches the mode, and the `–` at its right end collapses
+/// the lamp to the pill.
+final class RowsView: NSView, NSViewToolTipOwner {
     var theme: Theme { didSet { measure(); needsDisplay = true } }
     var mode: Settings.Mode { didSet { offset = 0; needsDisplay = true } }
     var columns: Int { didSet { needsDisplay = true } }
@@ -29,7 +30,9 @@ final class RowsView: NSView {
     var onSelect: ((String) -> Void)?
     var onJump: ((String) -> Void)?
     var onHeader: (() -> Void)?
-    var onMenu: ((String, NSEvent) -> Void)?
+    var onCollapse: (() -> Void)?
+    /// A right click: on a row (its id), or anywhere else (nil).
+    var onMenu: ((String?, NSEvent) -> Void)?
     var onDragStart: (() -> Void)?
 
     private(set) var offset = 0
@@ -39,6 +42,7 @@ final class RowsView: NSView {
     private var hits: [(NSRect, String)] = []
     private var headerRect = NSRect.zero
     private var hovered: String?
+    private var collapseHovered = false
     private var pressed: String?
     private var downPoint: NSPoint?
     private var dragged = false
@@ -61,6 +65,29 @@ final class RowsView: NSView {
     private func measure() {
         lineHeight = ceil(NSLayoutManager().defaultLineHeight(for: theme.font))
         charWidth = ("M" as NSString).size(withAttributes: [.font: theme.font]).width
+        updateToolTips()
+    }
+
+    /// The `–` at the right end of the header, with room around it to hit.
+    private var collapseRect: NSRect {
+        let w = ceil(charWidth * 3)
+        return NSRect(x: bounds.width - 4 - w, y: pad.height - 3, width: w, height: lineHeight + 6)
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        updateToolTips()
+    }
+
+    /// AppKit does not retain a tooltip's owner, so the view itself answers it.
+    private func updateToolTips() {
+        removeAllToolTips()
+        addToolTip(collapseRect, owner: self, userData: nil)
+    }
+
+    func view(_ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint,
+              userData data: UnsafeMutableRawPointer?) -> String {
+        "Collapse to one line"
     }
 
     private var rowGap: CGFloat { mode == .compact ? 3 : 1 }
@@ -131,19 +158,27 @@ final class RowsView: NSView {
         let live = layout.live
         var y = pad.height
 
-        // Header: "agents", the mode mark and the counts; "priority" on the right. A click on it
-        // switches the mode.
+        // Header: "agents", the mode mark and the counts; "priority" and the `–` on the right. A
+        // click on it switches the mode; on the `–`, it collapses the lamp.
         headerRect = NSRect(x: 0, y: 0, width: bounds.width, height: y + lineHeight + 2)
+        let button = collapseRect
+        if collapseHovered {
+            theme.hover.withAlphaComponent(0.9).setFill()
+            NSBezierPath(roundedRect: button.insetBy(dx: 2, dy: 1), xRadius: 4, yRadius: 4).fill()
+        }
+        let dash = NSAttributedString(string: "–", attributes: attrs(collapseHovered ? theme.foreground : theme.dim, bold: true))
+        dash.draw(at: NSPoint(x: button.midX - dash.size().width / 2, y: y))
         // Compact: just "agents" and "priority", as herdr's panel. Table: the mode mark and the
         // counts too, never over "priority".
         let right = NSAttributedString(string: "priority", attributes: dim)
+        let rightX = button.minX - right.size().width
+        let reserve = bounds.width - rightX - pad.width + charWidth
         if mode == .compact {
-            draw([("agents", dim)], at: y, reserve: right.size().width + charWidth)
+            draw([("agents", dim)], at: y, reserve: reserve)
         } else {
-            draw([("agents ", dim), ("☰", attrs(theme.done)), ("  " + layout.summary, dim)], at: y,
-                 reserve: right.size().width + charWidth)
+            draw([("agents ", dim), ("☰", attrs(theme.done)), ("  " + layout.summary, dim)], at: y, reserve: reserve)
         }
-        right.draw(at: NSPoint(x: bounds.width - pad.width - right.size().width, y: y))
+        right.draw(at: NSPoint(x: rightX, y: y))
         y += lineHeight + 4
 
         let w = tableWidths
@@ -231,12 +266,15 @@ final class RowsView: NSView {
     }
 
     override func mouseMoved(with event: NSEvent) {
-        let id = row(at: convert(event.locationInWindow, from: nil))
+        let p = convert(event.locationInWindow, from: nil)
+        let id = row(at: p)
         if id != hovered { hovered = id; needsDisplay = true }
+        let onButton = collapseRect.contains(p)
+        if onButton != collapseHovered { collapseHovered = onButton; needsDisplay = true }
     }
 
     override func mouseExited(with event: NSEvent) {
-        if hovered != nil { hovered = nil; needsDisplay = true }
+        if hovered != nil || collapseHovered { hovered = nil; collapseHovered = false; needsDisplay = true }
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -266,6 +304,14 @@ final class RowsView: NSView {
         guard !dragged else { return }
         if let until = ignoreUntil, Date() < until { return }
         let p = convert(event.locationInWindow, from: nil)
+        if collapseRect.contains(p) {
+            // Any click: after a click on the header, the next one on the `–` counts as a
+            // double click. Once collapsed the lamp is gone, so a double click cannot repeat it.
+            collapseHovered = false  // the lamp hides: no hover left when it comes back
+            needsDisplay = true
+            onCollapse?()
+            return
+        }
         if headerRect.contains(p) {
             if event.clickCount == 1 { onHeader?() }
             return
@@ -286,7 +332,6 @@ final class RowsView: NSView {
     }
 
     override func rightMouseDown(with event: NSEvent) {
-        guard let id = row(at: convert(event.locationInWindow, from: nil)) else { return }
-        onMenu?(id, event)
+        onMenu?(row(at: convert(event.locationInWindow, from: nil)), event)
     }
 }

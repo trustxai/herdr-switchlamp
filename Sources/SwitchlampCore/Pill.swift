@@ -1,7 +1,7 @@
 import Foundation
 
 /// The collapsed lamp: one line with the counts that want you or move (blocked, done, working),
-/// shown while herdr is in front, where the full lamp would only cover what you already see.
+/// for when the full lamp would cover what you are working on.
 /// Decided without AppKit so it can be tested.
 public struct Pill: Equatable {
     public struct Segment: Equatable {
@@ -73,15 +73,19 @@ public struct Pill: Equatable {
     }
 }
 
-/// When the lamp collapses to the pill.
+/// When the lamp is collapsed to the pill.
 public enum Collapse {
     /// Ghostty, the terminal herdr's own window runs in.
     public static let defaultApps = ["com.mitchellh.ghostty"]
 
-    /// Collapsed while one of `apps` (bundle identifiers) is the frontmost app, unless the user
-    /// opened the lamp by hand since that app came to the front.
-    public static func collapsed(enabled: Bool, frontmost: String?, apps: [String], openedByHand: Bool) -> Bool {
-        guard enabled, !openedByHand, let app = frontmost else { return false }
+    /// By hand (the default): what the user chose last (`stored`), whatever app or screen is in
+    /// front, so a click in another app on the other screen does not open it. Automatic: while
+    /// one of `apps` (bundle identifiers) is the frontmost app, unless the user collapsed or
+    /// expanded it by hand since that app came to the front (`byHand`).
+    public static func collapsed(auto: Bool, stored: Bool, frontmost: String?, apps: [String], byHand: Bool?) -> Bool {
+        guard auto else { return stored }
+        if let byHand = byHand { return byHand }
+        guard let app = frontmost else { return false }
         return apps.contains(app)
     }
 }
