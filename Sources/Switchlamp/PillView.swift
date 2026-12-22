@@ -2,7 +2,7 @@ import AppKit
 import SwitchlampCore
 
 /// The collapsed lamp: one line with the blocked, done and working counts in herdr's colors.
-/// A click opens the lamp, a drag moves it, a right click shows its menu.
+/// A click expands it to the lamp, a drag moves it, a right click shows its menu.
 final class PillView: NSView {
     var pill = Pill(segments: [], live: true, text: "no agents") {
         didSet { if pill != oldValue { needsDisplay = true } }
@@ -24,7 +24,7 @@ final class PillView: NSView {
     init(theme: Theme) {
         self.theme = theme
         super.init(frame: .zero)
-        toolTip = "Switchlamp: blocked · done · working. Click to open, drag to move."
+        toolTip = "Switchlamp: blocked · done · working. Click to expand, drag to move, right-click for more."
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -79,8 +79,16 @@ final class PillView: NSView {
         }
     }
 
+    private var ignoreUntil: Date?
+
+    /// Clicks in the next `seconds` do nothing: the rest of a double click that collapsed the lamp.
+    func ignoreClicks(for seconds: TimeInterval) {
+        ignoreUntil = Date().addingTimeInterval(seconds)
+    }
+
     override func mouseUp(with event: NSEvent) {
         defer { downPoint = nil }
+        if let until = ignoreUntil, Date() < until { return }
         if !dragged { onClick?() }
     }
 

@@ -2,7 +2,7 @@
 #
 # The window floats over every Space and over full-screen apps and never takes focus. A click on
 # a row shows that session's last lines; a double click jumps to that agent in your herdr window.
-# While Ghostty (herdr's terminal) is in front it collapses to a one-line pill with the counts.
+# The `–` in its header collapses it to a one-line pill with the counts; a click expands it again.
 # Its rows come from Switchboard (trustxai/herdr-switchboard, 0.3.0 or newer), which must be
 # installed too.
 #
@@ -18,7 +18,7 @@
 
 id = "trustxai.switchlamp"
 name = "Switchlamp"
-version = "0.2.0"
+version = "0.3.0"
 min_herdr_version = "0.9.5"
 description = "Every herdr agent in a floating macOS window, in Switchboard's priority order."
 platforms = ["macos"]

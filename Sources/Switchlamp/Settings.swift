@@ -66,21 +66,34 @@ struct Settings {
         }
     }
 
-    /// Collapse to the one-line pill while one of `collapseApps` is in front (herdr's terminal):
-    /// there the full lamp would only cover the agents you are already looking at.
-    var collapse: Bool {
-        get {
-            switch d.object(forKey: "collapse") {
-            case let on as Bool: return on
-            // `defaults write … collapse false` without -bool stores text.
-            case let text as String: return !["false", "no", "0", "off"].contains(text.lowercased())
-            default: return true
-            }
-        }
-        nonmutating set { d.set(newValue, forKey: "collapse") }
+    /// The lamp is collapsed to the one-line pill. The user's choice (the `–` in the header, a
+    /// click on the pill, the menus), kept across screens, apps and restarts.
+    var collapsed: Bool {
+        get { flag("collapsed", default: false) }
+        nonmutating set { d.set(newValue, forKey: "collapsed") }
     }
-    /// Bundle identifiers of the apps that collapse it (an array, or one text with them
-    /// separated by commas or spaces). Default: Ghostty.
+    /// Collapse by itself while one of `collapseApps` is in front, and expand with any other
+    /// app in front. Off by default: then only the user collapses or expands it.
+    var autoCollapse: Bool {
+        get { flag("autoCollapse", default: false) }
+        nonmutating set { d.set(newValue, forKey: "autoCollapse") }
+    }
+
+    /// A bool, also when `defaults write` stored it as text (without -bool).
+    private func flag(_ key: String, default value: Bool) -> Bool {
+        switch d.object(forKey: key) {
+        case let on as Bool: return on
+        case let text as String:
+            let t = text.trimmingCharacters(in: .whitespaces).lowercased()
+            if ["true", "yes", "1", "on"].contains(t) { return true }
+            if ["false", "no", "0", "off"].contains(t) { return false }
+            return value
+        default: return value
+        }
+    }
+
+    /// Bundle identifiers of the apps that collapse it with `autoCollapse` (an array, or one
+    /// text with them separated by commas or spaces). Default: Ghostty.
     var collapseApps: [String] {
         let raw = d.object(forKey: "collapseApps")
         let items: [String]
