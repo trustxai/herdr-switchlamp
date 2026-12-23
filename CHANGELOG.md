@@ -7,6 +7,16 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-23
+
+### Fixed
+
+- The lamp, the pill and the preview open on the same display. A click on the pill on one
+  display opened the lamp on the other when its own place was there; now it opens on the pill's
+  display (at its own place if that is on the same display, else where the pill is). The pill
+  shows on the lamp's display the same way, and a preview left on another display opens next to
+  the lamp instead.
+
 ## [0.3.0] - 2026-12-22
 
 ### Changed
@@ -62,7 +72,8 @@ First public release.
 - A Switchboard older than 0.3.0 is reported in the window, with the command that updates it.
 - `demo`, which runs Switchboard with its example agents.
 
-[Unreleased]: https://github.com/trustxai/herdr-switchlamp/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/trustxai/herdr-switchlamp/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/trustxai/herdr-switchlamp/releases/tag/v0.3.1
 [0.3.0]: https://github.com/trustxai/herdr-switchlamp/releases/tag/v0.3.0
 [0.2.0]: https://github.com/trustxai/herdr-switchlamp/releases/tag/v0.2.0
 [0.1.0]: https://github.com/trustxai/herdr-switchlamp/releases/tag/v0.1.0
