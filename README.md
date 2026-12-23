@@ -16,7 +16,7 @@ sound.
   (`herdr machine add`), in one list, as [Switchboard](https://github.com/trustxai/herdr-switchboard)
   orders them.
 - **Out of the way when you need the room**: the `–` in its header collapses it to a one-line
-  pill with the blocked, done and working counts, which flashes when one more agent is blocked or
+  pill with the blocked, done, working and idle counts, which flashes when one more agent is blocked or
   done; a click on the pill expands it again. It stays as you left it when you switch apps or
   screens. It can also collapse by itself while Ghostty (herdr's terminal) is in front.
 - **Peek, then jump**: a click shows the session's last lines; a double click brings your herdr

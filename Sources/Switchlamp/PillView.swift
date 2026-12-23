@@ -1,7 +1,7 @@
 import AppKit
 import SwitchlampCore
 
-/// The collapsed lamp: one line with the blocked, done and working counts in herdr's colors.
+/// The collapsed lamp: one line with the blocked, done, working and idle counts in herdr's colors.
 /// A click expands it to the lamp, a drag moves it, a right click shows its menu.
 final class PillView: NSView {
     var pill = Pill(segments: [], live: true, text: "no agents") {
@@ -24,7 +24,7 @@ final class PillView: NSView {
     init(theme: Theme) {
         self.theme = theme
         super.init(frame: .zero)
-        toolTip = "Switchlamp: blocked · done · working. Click to expand, drag to move, right-click for more."
+        toolTip = "Switchlamp: blocked · done · working · idle. Click to expand, drag to move, right-click for more."
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -46,7 +46,7 @@ final class PillView: NSView {
         } else {
             for (i, seg) in pill.segments.enumerated() {
                 if i > 0 { add("   ", theme.dim) }
-                add("● ", pill.live ? theme.color(seg.status) : theme.dim)
+                add(theme.glyph(seg.status) + " ", pill.live ? theme.color(seg.status) : theme.dim)  // ○ for idle
                 add("\(seg.count)", pill.live ? theme.foreground : theme.dim)
             }
         }

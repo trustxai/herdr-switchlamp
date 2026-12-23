@@ -315,17 +315,22 @@ final class PillTests: XCTestCase {
     }
 
     func testSegmentsInOrderWithoutZeros() {
-        let p = Pill.make(layout([.working, .done, .idle, .blocked, .done]), hasDocument: true)
+        let p = Pill.make(layout([.working, .done, .idle, .blocked, .done, .idle, .unknown]), hasDocument: true)
         XCTAssertEqual(p.segments, [Pill.Segment(status: .blocked, count: 1),
                                     Pill.Segment(status: .done, count: 2),
-                                    Pill.Segment(status: .working, count: 1)])
+                                    Pill.Segment(status: .working, count: 1),
+                                    Pill.Segment(status: .idle, count: 2)])
         XCTAssertNil(p.text)
-        XCTAssertEqual(Pill.make(layout([.done, .idle]), hasDocument: true).segments, [Pill.Segment(status: .done, count: 1)])
+        XCTAssertEqual(Pill.make(layout([.done, .unknown]), hasDocument: true).segments, [Pill.Segment(status: .done, count: 1)])
     }
 
     func testTextWhenNothingMoves() {
-        XCTAssertEqual(Pill.make(layout([.idle, .idle, .unknown]), hasDocument: true).text, "3 agents")
-        XCTAssertEqual(Pill.make(layout([.idle]), hasDocument: true).text, "1 agent")
+        // Idle agents are counted now; only agents of unknown state leave nothing to count.
+        let idle = Pill.make(layout([.idle, .idle, .unknown]), hasDocument: true)
+        XCTAssertEqual(idle.segments, [Pill.Segment(status: .idle, count: 2)])
+        XCTAssertNil(idle.text)
+        XCTAssertEqual(Pill.make(layout([.unknown, .unknown, .unknown]), hasDocument: true).text, "3 agents")
+        XCTAssertEqual(Pill.make(layout([.unknown]), hasDocument: true).text, "1 agent")
         // Stale counts are kept, drawn dimmed.
         let stale = Pill.make(layout([.done], live: false), hasDocument: true)
         XCTAssertEqual(stale.count(.done), 1)

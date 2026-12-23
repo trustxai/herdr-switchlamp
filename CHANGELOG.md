@@ -14,6 +14,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Open at login, off by default: "Open at login" in the menu bar item, through macOS's login
   items (System Settings › General › Login Items, where it can also be turned off; the menu
   shows the system's state). `Switchlamp --login-item on|off|status` does the same from a script.
+- The pill also counts the idle agents, after the working ones, with herdr's hollow dot (`○`):
+  how many sessions could be closed.
 
 ### Changed
 
