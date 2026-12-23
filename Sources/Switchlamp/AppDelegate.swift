@@ -465,8 +465,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     /// The lamp and the pill go to the next screen together, collapsed or not as they were.
     @objc private func resetPosition() {
         let screens = NSScreen.screens
-        // The screen of what is on it now: the pill while collapsed (the lamp is ordered out).
-        let shown = collapsed ? pillPanel.frame : panel.frame
+        // The display of what was last on screen: the pill or the lamp as last laid out (a change
+        // while hidden has not been placed yet).
+        let shown = (laidOut ?? collapsed) ? pillPanel.frame : panel.frame
         if screens.count > 1, let i = Placement.display(of: shown, in: Display.current) {
             let v = screens[(i + 1) % screens.count].visibleFrame
             move { panel.setFrameOrigin(NSPoint(x: v.maxX - panel.frame.width - 16, y: v.maxY - panel.frame.height - 16)) }
