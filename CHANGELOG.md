@@ -7,6 +7,20 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-23
+
+### Added
+
+- Open at login, off by default: "Open at login" in the menu bar item, through macOS's login
+  items (System Settings › General › Login Items, where it can also be turned off; the menu
+  shows the system's state). `Switchlamp --login-item on|off|status` does the same from a script.
+
+### Changed
+
+- A copy started from an older install of the plugin starts the current install instead and
+  quits. `herdr plugin update` keeps the old install, and a login item registered before an
+  update points at it. Builds outside herdr's plugin directory are left alone.
+
 ## [0.3.1] - 2026-12-23
 
 ### Fixed
@@ -72,7 +86,8 @@ First public release.
 - A Switchboard older than 0.3.0 is reported in the window, with the command that updates it.
 - `demo`, which runs Switchboard with its example agents.
 
-[Unreleased]: https://github.com/trustxai/herdr-switchlamp/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/trustxai/herdr-switchlamp/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/trustxai/herdr-switchlamp/releases/tag/v0.4.0
 [0.3.1]: https://github.com/trustxai/herdr-switchlamp/releases/tag/v0.3.1
 [0.3.0]: https://github.com/trustxai/herdr-switchlamp/releases/tag/v0.3.0
 [0.2.0]: https://github.com/trustxai/herdr-switchlamp/releases/tag/v0.2.0

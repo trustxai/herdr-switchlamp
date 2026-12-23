@@ -115,6 +115,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         modeItem = menu.addItem(withTitle: "", action: #selector(switchMode), keyEquivalent: "")
         collapseItem = menu.addItem(withTitle: "Collapse to one line", action: #selector(toggleCollapsed), keyEquivalent: "")
         menu.addItem(withTitle: autoTitle, action: #selector(toggleAutoCollapse), keyEquivalent: "")
+        menu.addItem(withTitle: "Open at login", action: #selector(toggleOpenAtLogin), keyEquivalent: "")
         menu.addItem(withTitle: "Mark all done as seen", action: #selector(markAllSeen), keyEquivalent: "")
         menu.addItem(withTitle: "Move to the other screen", action: #selector(resetPosition), keyEquivalent: "")
         menu.addItem(withTitle: "Put the preview next to the lamp", action: #selector(dockPreview), keyEquivalent: "")
@@ -370,6 +371,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         if item.action == #selector(toggleCollapsed) {
             item.title = collapsed ? "Expand the lamp" : "Collapse to one line"
         }
+        if item.action == #selector(toggleOpenAtLogin) {
+            // The system's state: also after a change in System Settings.
+            item.state = LoginItem.isOn ? .on : (LoginItem.waitsForApproval ? .mixed : .off)
+            item.title = LoginItem.waitsForApproval ? "Open at login (approve in System Settings)" : "Open at login"
+        }
         if item.action == #selector(toggleAutoCollapse) {
             item.title = autoTitle  // also after a `defaults write`
             item.state = settings.autoCollapse ? .on : .off
@@ -487,6 +493,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     @objc private func dockPreview() {
         settings.previewFrame = nil
         preview.dock(beside: panel.frame)
+    }
+
+    /// Registers or removes the login item. macOS may ask to approve it in System Settings.
+    @objc private func toggleOpenAtLogin() {
+        let on = !(LoginItem.isOn || LoginItem.waitsForApproval)
+        do {
+            try LoginItem.set(on)
+            if on, LoginItem.waitsForApproval {
+                show(note: "allow Switchlamp in System Settings › Login Items")
+                LoginItem.openSettings()
+            } else {
+                show(note: on ? "opens at login" : "no longer opens at login", for: 3)
+            }
+        } catch {
+            show(note: "open at login: \(error.localizedDescription)")
+        }
     }
 
     @objc func quit() {

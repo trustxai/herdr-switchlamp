@@ -451,3 +451,37 @@ final class PlacementTests: XCTestCase {
                                                   saved: CGRect(x: 100, y: 300, width: 800, height: 600), displays: displays))
     }
 }
+
+final class InstallTests: XCTestCase {
+    let plugin = "/Users/me/.config/herdr/plugins/github-installations/trustxai.switchlamp-178ade7ebef0"
+    var root: String { plugin + "/61020-0/checkout" }
+    var current: String { root + "/dist/Switchlamp.app" }
+    let all: (String) -> Bool = { _ in true }
+
+    func testAnOlderInstallHandsOffToTheCurrentOne() {
+        let old = plugin + "/57673-0/checkout/dist/Switchlamp.app"
+        XCTAssertEqual(Install.handoffTarget(bundle: old, currentRoot: root, exists: all), current)
+        // Trailing slashes and dots do not change it.
+        XCTAssertEqual(Install.handoffTarget(bundle: old + "/", currentRoot: root + "/./", exists: all), current)
+    }
+
+    func testTheCurrentInstallKeepsRunning() {
+        XCTAssertNil(Install.handoffTarget(bundle: current, currentRoot: root, exists: all))
+        XCTAssertNil(Install.handoffTarget(bundle: current + "/", currentRoot: root, exists: all))
+    }
+
+    func testABuildOutsideHerdrKeepsRunning() {
+        XCTAssertNil(Install.handoffTarget(bundle: "/Users/me/lamp-dev/dist/Switchlamp.app", currentRoot: root, exists: all))
+        // Another plugin's directory with a similar name is not this plugin's.
+        XCTAssertNil(Install.handoffTarget(bundle: plugin + "-x/1-0/checkout/dist/Switchlamp.app", currentRoot: root, exists: all))
+    }
+
+    func testNothingToHandOffTo() {
+        let old = plugin + "/57673-0/checkout/dist/Switchlamp.app"
+        // herdr did not answer, the current app is not built, or the layout is not herdr's.
+        XCTAssertNil(Install.handoffTarget(bundle: old, currentRoot: nil, exists: all))
+        XCTAssertNil(Install.handoffTarget(bundle: old, currentRoot: root, exists: { _ in false }))
+        XCTAssertNil(Install.handoffTarget(bundle: old, currentRoot: plugin + "/61020-0", exists: all))
+        XCTAssertNil(Install.handoffTarget(bundle: "/a/b/dist/Switchlamp.app", currentRoot: "/checkout", exists: all))
+    }
+}
