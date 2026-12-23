@@ -134,8 +134,7 @@ final class Preview: NSObject, NSWindowDelegate {
             .font: theme.font, .foregroundColor: theme.dim]))
         if !panel.isVisible {
             // Where the user left it while that is on the lamp's display; else next to the lamp.
-            let screens = NSScreen.screens.map(\.visibleFrame)
-            if let f = savedFrame, Placement.previewKeepsPlace(lamp: lamp, saved: f, screens: screens) {
+            if let f = savedFrame, Placement.previewKeepsPlace(lamp: lamp, saved: f, displays: Display.current) {
                 docked = false
                 set(frame: f)
             } else {
@@ -167,8 +166,9 @@ final class Preview: NSObject, NSWindowDelegate {
     /// Next to the lamp: on the side with room (left first, as the lamp usually sits at the right
     /// edge), top-aligned, inside the lamp's screen.
     private func place(beside lamp: NSRect) {
-        let screen = NSScreen.screens.first { $0.frame.intersects(lamp) } ?? NSScreen.main
-        guard let v = screen?.visibleFrame else { return }
+        let displays = Display.current
+        guard let v = Placement.display(of: lamp, in: displays).map({ displays[$0].visible })
+            ?? NSScreen.main?.visibleFrame else { return }
         let charW = ("M" as NSString).size(withAttributes: [.font: theme.font]).width
         let lineH = ceil(NSLayoutManager().defaultLineHeight(for: theme.font))
         let gap: CGFloat = 8

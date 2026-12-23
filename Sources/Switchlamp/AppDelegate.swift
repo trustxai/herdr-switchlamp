@@ -2,6 +2,13 @@ import AppKit
 import Carbon.HIToolbox
 import SwitchlampCore
 
+extension Display {
+    /// The displays now, for Placement.
+    static var current: [Display] {
+        NSScreen.screens.map { Display(frame: $0.frame, visible: $0.visibleFrame) }
+    }
+}
+
 /// A panel that floats over every Space and over full-screen apps, and never takes focus.
 final class LampPanel: NSPanel {
     override var canBecomeKey: Bool { false }
@@ -40,6 +47,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private var collapseItem: NSMenuItem!
     /// What is on screen now: the pill (true) or the lamp.
     private var collapsed = false
+    /// What was last laid out on screen; nil until the first time (at launch each window opens
+    /// at its own place). A change while hidden is placed when it shows.
+    private var laidOut: Bool?
     /// With autoCollapse on: the user collapsed (true) or expanded (false) it by hand since the
     /// frontmost app last changed; nil: the frontmost app decides.
     private var byHand: Bool?
@@ -391,8 +401,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     private func place() {
         guard !NSScreen.screens.isEmpty else { return }  // lid closed, no display: nowhere to go
         let size = panel.frame.size
-        if let tl = settings.topLeft,
-           NSScreen.screens.contains(where: { $0.visibleFrame.contains(NSPoint(x: tl.x + 20, y: tl.y - 20)) }) {
+        if let tl = settings.topLeft, Placement.display(ofTopLeft: tl, in: Display.current) != nil {
             move { panel.setFrameOrigin(NSPoint(x: tl.x, y: tl.y - size.height)) }
         } else {
             guard let screen = NSScreen.screens.first(where: { $0 != NSScreen.screens.first }) ?? NSScreen.main ?? NSScreen.screens.first else { return }
@@ -458,15 +467,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         let screens = NSScreen.screens
         // The screen of what is on it now: the pill while collapsed (the lamp is ordered out).
         let shown = collapsed ? pillPanel.frame : panel.frame
-        let center = NSPoint(x: shown.midX, y: shown.midY)
-        let overlap = { (s: NSScreen) -> CGFloat in
-            let r = s.frame.intersection(shown)
-            return r.isNull ? 0 : r.width * r.height
-        }
-        // The screen holding its center; with the center off every screen, the one it covers most.
-        let current = screens.firstIndex(where: { $0.frame.contains(center) })
-            ?? screens.indices.max(by: { overlap(screens[$0]) < overlap(screens[$1]) })
-        if screens.count > 1, let i = current {
+        if screens.count > 1, let i = Placement.display(of: shown, in: Display.current) {
             let v = screens[(i + 1) % screens.count].visibleFrame
             move { panel.setFrameOrigin(NSPoint(x: v.maxX - panel.frame.width - 16, y: v.maxY - panel.frame.height - 16)) }
             settings.topLeft = NSPoint(x: panel.frame.minX, y: panel.frame.maxY)  // asked from the menu
@@ -563,7 +564,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         guard pillPanel != nil, !NSScreen.screens.isEmpty else { return }
         let size = pillView.contentSize
         var tl = settings.pillTopLeft ?? NSPoint(x: panel.frame.minX, y: panel.frame.maxY)
-        if !NSScreen.screens.contains(where: { $0.visibleFrame.contains(NSPoint(x: tl.x + 10, y: tl.y - 10)) }) {
+        if Placement.display(ofTopLeft: tl, in: Display.current) == nil {
             tl = NSPoint(x: panel.frame.minX, y: panel.frame.maxY)
         }
         move { pillPanel.setFrame(NSRect(x: tl.x, y: tl.y - size.height, width: size.width, height: size.height), display: true) }
@@ -592,7 +593,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     /// The lamp or the pill: as the user left it, or, collapsing by itself, as the frontmost
     /// app and the last collapse or expand by hand decide; nothing at all while hidden.
     private func applyVisibility() {
-        let wasCollapsed = collapsed
         collapsed = Collapse.collapsed(auto: settings.autoCollapse, stored: settings.collapsed, frontmost: frontmost,
                                        apps: settings.collapseApps, byHand: byHand)
         guard settings.visible else {
@@ -601,13 +601,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             if preview.isOpen { preview.hide(); previewClosed() }
             return
         }
-        let screens = NSScreen.screens.map(\.visibleFrame)
+        // On a change, the window that appears goes to the display of the one it replaces, also
+        // when the change happened while hidden: that one's frame is where it was last.
+        let changed = laidOut != nil && laidOut != collapsed
+        laidOut = collapsed
+        let displays = Display.current
         if collapsed {
             if preview.isOpen { preview.hide(); previewClosed() }
-            // From the lamp on screen: the pill goes to the lamp's display, to its own place
-            // there, else to the lamp's top-left (and follows the lamp from then on).
-            if !wasCollapsed, panel.isVisible,
-               !Placement.pillKeepsPlace(lamp: panel.frame, saved: settings.pillTopLeft, screens: screens) {
+            // From the lamp: the pill goes to the lamp's display, to its own place there, else to
+            // the lamp's top-left (and follows the lamp from then on).
+            if changed, !Placement.pillKeepsPlace(lamp: panel.frame, saved: settings.pillTopLeft, displays: displays) {
                 settings.pillTopLeft = nil
             }
             if settings.pillTopLeft == nil { placePill() }  // where the lamp is now
@@ -615,11 +618,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             resizePill()
             pillPanel.orderFrontRegardless()
         } else {
-            // From the pill on screen: the lamp opens on the pill's display, at its own place
-            // there, else where the pill is.
-            if wasCollapsed, pillPanel.isVisible,
+            // From the pill: the lamp opens on the pill's display, at its own place there, else
+            // where the pill is.
+            if changed,
                let tl = Placement.lampTopLeft(pill: pillPanel.frame, saved: settings.topLeft,
-                                              size: panel.frame.size, screens: screens) {
+                                              size: panel.frame.size, displays: displays) {
                 move { panel.setFrameOrigin(NSPoint(x: tl.x, y: tl.y - panel.frame.height)) }
                 settings.topLeft = tl
             }
