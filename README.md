@@ -47,18 +47,28 @@ The images show Switchboard's example agents (the `demo` setting, below).
 herdr plugin install trustxai/herdr-switchboard   # if you do not have it yet
 herdr plugin update trustxai.switchboard          # if you do: Switchlamp needs 0.3.0 or newer
 herdr plugin install trustxai/herdr-switchlamp
+```
+
+## Open it
+
+```sh
 herdr plugin action invoke toggle --plugin trustxai.switchlamp
 ```
 
-The window opens at the top right of your second screen (or the only one). Drag it anywhere;
-it remembers where.
+This starts the app and shows the window, at the top right of your second screen (or the only
+one), with a `○` in the menu bar. Drag the window anywhere; it remembers where.
+
+- **It does not start at login.** After a restart, run the same command again, or the herdr key
+  below.
+- **⌃⌥⌘L works only while the app is running.** It is the app's own shortcut: once Switchlamp
+  runs, it shows and hides the window from any app; before that, it does nothing.
 
 The first time you double-click a row, macOS asks whether Switchlamp may control Ghostty: the jump
 types herdr's navigator keys into your herdr window through it. Allow it once. The app is built on
 your Mac and signed there, so after an update macOS may ask again.
 
-The app's own shortcut (⌃⌥⌘L, below) works from any app. You can also bind the toggle action
-in herdr, in `~/.config/herdr/config.toml`:
+To open it from herdr, also after a restart, bind the toggle action to a key in
+`~/.config/herdr/config.toml`. Unlike ⌃⌥⌘L, it starts the app when it is not running:
 
 ```toml
 [[keys.command]]
