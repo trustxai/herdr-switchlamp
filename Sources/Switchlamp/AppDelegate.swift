@@ -151,6 +151,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
                                                           name: NSWorkspace.didWakeNotification, object: nil)
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(appActivated(_:)),
                                                           name: NSWorkspace.didActivateApplicationNotification, object: nil)
+        // Started by an older install handing off (a login item from before an update): the
+        // login item is registered again from here, so it points at the current install.
+        if CommandLine.arguments.contains("--handoff"), LoginItem.isOn { try? LoginItem.set(true) }
+
         let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         frontmost = front == Bundle.main.bundleIdentifier ? nil : front
         applyVisibility()
@@ -373,8 +377,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
         if item.action == #selector(toggleOpenAtLogin) {
             // The system's state: also after a change in System Settings.
-            item.state = LoginItem.isOn ? .on : (LoginItem.waitsForApproval ? .mixed : .off)
-            item.title = LoginItem.waitsForApproval ? "Open at login (approve in System Settings)" : "Open at login"
+            let status = LoginItem.status
+            item.state = status == .enabled ? .on : (status == .requiresApproval ? .mixed : .off)
+            item.title = status == .requiresApproval ? "Open at login (approve in System Settings)" : "Open at login"
         }
         if item.action == #selector(toggleAutoCollapse) {
             item.title = autoTitle  // also after a `defaults write`
@@ -497,7 +502,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
 
     /// Registers or removes the login item. macOS may ask to approve it in System Settings.
     @objc private func toggleOpenAtLogin() {
-        let on = !(LoginItem.isOn || LoginItem.waitsForApproval)
+        // Waiting for approval: the menu says to approve it, so it opens System Settings.
+        if LoginItem.waitsForApproval {
+            LoginItem.openSettings()
+            return
+        }
+        let on = !LoginItem.isOn
         do {
             try LoginItem.set(on)
             if on, LoginItem.waitsForApproval {

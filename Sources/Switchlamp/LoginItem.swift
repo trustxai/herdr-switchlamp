@@ -3,9 +3,11 @@ import ServiceManagement
 /// Open at login, through macOS's login items (System Settings › General › Login Items). The
 /// system holds the state, and the menu reads it, so turning it off there shows here.
 ///
-/// The item points at this copy of the app. An update installs the app in a new directory and
-/// keeps the old one, so an item registered before an update starts an old copy at login; that
-/// copy hands off to the current install as it starts (main.swift, Install.handoffTarget).
+/// macOS keeps one item per app, whatever copy registered it: measured on macOS 26.6 with two
+/// copies at different paths, versions and ad-hoc signatures, turning it on or off in one showed
+/// in the other. The item may still start an older copy (an update installs the app in a new
+/// directory and keeps the old one); that copy hands off to the current install as it starts
+/// (main.swift, Install.handoffTarget), and the current one registers the item again.
 enum LoginItem {
     static var status: SMAppService.Status { SMAppService.mainApp.status }
     static var isOn: Bool { status == .enabled }
@@ -27,7 +29,7 @@ enum LoginItem {
         switch status {
         case .enabled: return "on"
         case .requiresApproval: return "waiting for your approval in System Settings › General › Login Items"
-        case .notRegistered, .notFound: return "off"  // notFound: never registered
+        case .notRegistered, .notFound: return "off"  // notFound: never registered, or removed by the user
         @unknown default: return "unknown"
         }
     }
