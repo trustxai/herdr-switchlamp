@@ -87,19 +87,21 @@ final class SwitchboardWatcher {
         return (p.terminationStatus, data)
     }
 
-    /// bin/switchboard: from the setting, else from `herdr plugin list --json` (5 s at most).
-    /// Call it off the main thread.
+    /// A plugin's directory, from `herdr plugin list --json` (`timeout` seconds at most); nil when
+    /// herdr is missing, fails or does not list it. It reads herdr's files: no server needed.
+    static func pluginRoot(_ id: String, _ settings: Settings, timeout: TimeInterval = 5) -> String? {
+        guard let herdr = herdrBinary(settings),
+              let (status, data) = output(herdr, ["plugin", "list", "--json"], env: environment(settings), timeout: timeout),
+              status == 0,
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let result = obj["result"] as? [String: Any],
+              let plugins = result["plugins"] as? [[String: Any]] else { return nil }
+        return plugins.first { ($0["plugin_id"] as? String) == id }?["plugin_root"] as? String
+    }
+
+    /// bin/switchboard: from the setting, else from herdr (5 s at most). Call it off the main thread.
     static func findScript(_ settings: Settings) -> String? {
-        var root = settings.switchboardRoot
-        if root == nil, let herdr = herdrBinary(settings),
-           let (status, data) = output(herdr, ["plugin", "list", "--json"], env: environment(settings), timeout: 5),
-           status == 0,
-           let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-           let result = obj["result"] as? [String: Any],
-           let plugins = result["plugins"] as? [[String: Any]] {
-            root = plugins.first { ($0["plugin_id"] as? String) == "trustxai.switchboard" }?["plugin_root"] as? String
-        }
-        guard let r = root else { return nil }
+        guard let r = settings.switchboardRoot ?? pluginRoot("trustxai.switchboard", settings) else { return nil }
         let path = r + "/bin/switchboard"
         return FileManager.default.fileExists(atPath: path) ? path : nil
     }

@@ -18,7 +18,7 @@
 
 id = "trustxai.switchlamp"
 name = "Switchlamp"
-version = "0.3.1"
+version = "0.4.0"
 min_herdr_version = "0.9.5"
 description = "Every herdr agent in a floating macOS window, in Switchboard's priority order."
 platforms = ["macos"]

@@ -315,17 +315,22 @@ final class PillTests: XCTestCase {
     }
 
     func testSegmentsInOrderWithoutZeros() {
-        let p = Pill.make(layout([.working, .done, .idle, .blocked, .done]), hasDocument: true)
+        let p = Pill.make(layout([.working, .done, .idle, .blocked, .done, .idle, .unknown]), hasDocument: true)
         XCTAssertEqual(p.segments, [Pill.Segment(status: .blocked, count: 1),
                                     Pill.Segment(status: .done, count: 2),
-                                    Pill.Segment(status: .working, count: 1)])
+                                    Pill.Segment(status: .working, count: 1),
+                                    Pill.Segment(status: .idle, count: 2)])
         XCTAssertNil(p.text)
-        XCTAssertEqual(Pill.make(layout([.done, .idle]), hasDocument: true).segments, [Pill.Segment(status: .done, count: 1)])
+        XCTAssertEqual(Pill.make(layout([.done, .unknown]), hasDocument: true).segments, [Pill.Segment(status: .done, count: 1)])
     }
 
     func testTextWhenNothingMoves() {
-        XCTAssertEqual(Pill.make(layout([.idle, .idle, .unknown]), hasDocument: true).text, "3 agents")
-        XCTAssertEqual(Pill.make(layout([.idle]), hasDocument: true).text, "1 agent")
+        // Idle agents are counted now; only agents of unknown state leave nothing to count.
+        let idle = Pill.make(layout([.idle, .idle, .unknown]), hasDocument: true)
+        XCTAssertEqual(idle.segments, [Pill.Segment(status: .idle, count: 2)])
+        XCTAssertNil(idle.text)
+        XCTAssertEqual(Pill.make(layout([.unknown, .unknown, .unknown]), hasDocument: true).text, "3 agents")
+        XCTAssertEqual(Pill.make(layout([.unknown]), hasDocument: true).text, "1 agent")
         // Stale counts are kept, drawn dimmed.
         let stale = Pill.make(layout([.done], live: false), hasDocument: true)
         XCTAssertEqual(stale.count(.done), 1)
@@ -449,5 +454,39 @@ final class PlacementTests: XCTestCase {
         XCTAssertFalse(Placement.previewKeepsPlace(lamp: lamp, saved: nil, displays: displays))
         XCTAssertTrue(Placement.previewKeepsPlace(lamp: CGRect(x: -3000, y: -3000, width: 627, height: 408),
                                                   saved: CGRect(x: 100, y: 300, width: 800, height: 600), displays: displays))
+    }
+}
+
+final class InstallTests: XCTestCase {
+    let plugin = "/Users/me/.config/herdr/plugins/github-installations/trustxai.switchlamp-178ade7ebef0"
+    var root: String { plugin + "/61020-0/checkout" }
+    var current: String { root + "/dist/Switchlamp.app" }
+    let all: (String) -> Bool = { _ in true }
+
+    func testAnOlderInstallHandsOffToTheCurrentOne() {
+        let old = plugin + "/57673-0/checkout/dist/Switchlamp.app"
+        XCTAssertEqual(Install.handoffTarget(bundle: old, currentRoot: root, exists: all), current)
+        // Trailing slashes and dots do not change it.
+        XCTAssertEqual(Install.handoffTarget(bundle: old + "/", currentRoot: root + "/./", exists: all), current)
+    }
+
+    func testTheCurrentInstallKeepsRunning() {
+        XCTAssertNil(Install.handoffTarget(bundle: current, currentRoot: root, exists: all))
+        XCTAssertNil(Install.handoffTarget(bundle: current + "/", currentRoot: root, exists: all))
+    }
+
+    func testABuildOutsideHerdrKeepsRunning() {
+        XCTAssertNil(Install.handoffTarget(bundle: "/Users/me/lamp-dev/dist/Switchlamp.app", currentRoot: root, exists: all))
+        // Another plugin's directory with a similar name is not this plugin's.
+        XCTAssertNil(Install.handoffTarget(bundle: plugin + "-x/1-0/checkout/dist/Switchlamp.app", currentRoot: root, exists: all))
+    }
+
+    func testNothingToHandOffTo() {
+        let old = plugin + "/57673-0/checkout/dist/Switchlamp.app"
+        // herdr did not answer, the current app is not built, or the layout is not herdr's.
+        XCTAssertNil(Install.handoffTarget(bundle: old, currentRoot: nil, exists: all))
+        XCTAssertNil(Install.handoffTarget(bundle: old, currentRoot: root, exists: { _ in false }))
+        XCTAssertNil(Install.handoffTarget(bundle: old, currentRoot: plugin + "/61020-0", exists: all))
+        XCTAssertNil(Install.handoffTarget(bundle: "/a/b/dist/Switchlamp.app", currentRoot: "/checkout", exists: all))
     }
 }

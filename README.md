@@ -16,7 +16,7 @@ sound.
   (`herdr machine add`), in one list, as [Switchboard](https://github.com/trustxai/herdr-switchboard)
   orders them.
 - **Out of the way when you need the room**: the `–` in its header collapses it to a one-line
-  pill with the blocked, done and working counts, which flashes when one more agent is blocked or
+  pill with the blocked, done, working and idle counts, which flashes when one more agent is blocked or
   done; a click on the pill expands it again. It stays as you left it when you switch apps or
   screens. It can also collapse by itself while Ghostty (herdr's terminal) is in front.
 - **Peek, then jump**: a click shows the session's last lines; a double click brings your herdr
@@ -58,8 +58,11 @@ herdr plugin action invoke toggle --plugin trustxai.switchlamp
 This starts the app and shows the window, at the top right of your second screen (or the only
 one), with a `○` in the menu bar. Drag the window anywhere; it remembers where.
 
-- **It does not start at login.** After a restart, run the same command again, or the herdr key
-  below.
+- **Open at login is off until you turn it on**, in the menu bar item ("Open at login"). It then
+  shows in System Settings › General › Login Items, where you can also turn it off. Without it,
+  after a restart run the same command again, or the herdr key below. From a script:
+  `Switchlamp --login-item on|off|status`, with the binary in the plugin's
+  `dist/Switchlamp.app/Contents/MacOS/`.
 - **⌃⌥⌘L works only while the app is running.** It is the app's own shortcut: once Switchlamp
   runs, it shows and hides the window from any app; before that, it does nothing.
 
@@ -97,7 +100,7 @@ Switchlamp (it is a macOS app). Use the app's shortcut there.
 | ⌃⌥⌘L (configurable) | show or hide it, from any app |
 | The pill | click it to expand the window, drag it to move it (it keeps its own place), right-click to expand, hide, or turn on collapsing by itself. The window opens on the pill's display, and the pill shows on the window's: each at its own place when that is on the same display, else at the other's top-left corner |
 | The preview window | a normal window: resize it from any edge or corner, move it by its top bar. Once moved or resized it stays where you left it (remembered) and no longer follows the lamp, as long as the lamp is on that display; with the lamp on another one, it opens next to the lamp. The menu bar's "Put the preview next to the lamp" docks it again |
-| Menu bar `○` / `● N` / `◌` | N agents want you (blocked or done); `◌` means the rows are not live. The menu shows/hides it, switches the mode, collapses or expands it, turns collapsing by itself on or off, marks every done agent as seen, moves it to the other screen, quits |
+| Menu bar `○` / `● N` / `◌` | N agents want you (blocked or done); `◌` means the rows are not live. The menu shows/hides it, switches the mode, collapses or expands it, turns collapsing by itself on or off, turns opening at login on or off, marks every done agent as seen, moves it to the other screen, quits |
 
 <img src="docs/preview.png" width="710" alt="The preview window: the last lines of one session, in the terminal's colors">
 
@@ -155,6 +158,11 @@ Then quit and reopen it. Palettes: `catppuccin`, `catppuccin-latte`, `dracula`, 
 `nord`, `tokyo-night`. By default it uses the one named in herdr's `[theme]`, and `catppuccin`
 for any other theme. The font defaults to the first of Hack Nerd Font, JetBrains Mono and
 Menlo that is installed.
+
+**Updates and opening at login.** `herdr plugin update` installs the new version in a new
+directory and keeps the old one, while the login item points at the copy that registered it. So
+a copy started from an older install asks herdr for the current one, starts it instead and
+quits. Copies outside herdr's plugin directory (a checkout you build) never do that.
 
 ## How it works
 

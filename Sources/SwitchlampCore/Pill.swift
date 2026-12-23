@@ -1,6 +1,7 @@
 import Foundation
 
-/// The collapsed lamp: one line with the counts that want you or move (blocked, done, working),
+/// The collapsed lamp: one line with the counts that want you or move (blocked, done, working)
+/// and the idle ones (sessions that could be closed),
 /// for when the full lamp would cover what you are working on.
 /// Decided without AppKit so it can be tested.
 public struct Pill: Equatable {
@@ -14,7 +15,7 @@ public struct Pill: Equatable {
         }
     }
 
-    /// Blocked, done and working, in that order, zero counts left out.
+    /// Blocked, done, working and idle, in that order, zero counts left out.
     public let segments: [Segment]
     /// False while the counts are the last ones before the stream stopped (drawn dimmed).
     public let live: Bool
@@ -32,7 +33,8 @@ public struct Pill: Equatable {
     /// A document's error does not hide its counts (the lamp shows both); with no agents, it is
     /// "offline", never "no agents", so a dead local herdr does not read as an idle fleet.
     public static func make(_ layout: Layout, hasDocument: Bool, docError: Bool = false) -> Pill {
-        let segments = [(Row.Status.blocked, layout.blocked), (.done, layout.done), (.working, layout.working)]
+        let idle = layout.entries.filter { if case .agent(let a) = $0 { return a.status == .idle }; return false }.count
+        let segments = [(Row.Status.blocked, layout.blocked), (.done, layout.done), (.working, layout.working), (.idle, idle)]
             .filter { $0.1 > 0 }
             .map { Segment(status: $0.0, count: $0.1) }
         let text: String?
@@ -43,7 +45,7 @@ public struct Pill: Equatable {
             text = "offline"
             live = false
         } else if segments.isEmpty {
-            // Idle or unknown: nothing that moves or wants you.
+            // Only agents of unknown state: nothing to count.
             text = layout.agents == 0 ? "no agents" : "\(layout.agents) agent" + (layout.agents == 1 ? "" : "s")
         } else {
             text = nil
