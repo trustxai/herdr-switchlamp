@@ -389,3 +389,53 @@ final class PillTests: XCTestCase {
     }
 }
 
+
+final class PlacementTests: XCTestCase {
+    // A landscape main screen and a portrait one to its right, in AppKit coordinates (y up).
+    let screens = [CGRect(x: 0, y: 0, width: 1920, height: 1080),
+                   CGRect(x: 1920, y: -840, width: 1080, height: 1920)]
+    let lampSize = CGSize(width: 627, height: 408)
+
+    func testScreenOf() {
+        XCTAssertEqual(Placement.screen(of: CGRect(x: 100, y: 100, width: 90, height: 24), in: screens), 0)
+        XCTAssertEqual(Placement.screen(of: CGRect(x: 2000, y: -500, width: 90, height: 24), in: screens), 1)
+        // The center off both screens (above the main one): the one it covers most.
+        XCTAssertEqual(Placement.screen(of: CGRect(x: 100, y: 1060, width: 90, height: 60), in: screens), 0)
+        XCTAssertNil(Placement.screen(of: CGRect(x: -500, y: -500, width: 90, height: 24), in: screens))
+    }
+
+    func testLampOpensOnThePillsScreen() {
+        // The pill on the main screen, the lamp's own place on the portrait one: it opens at the
+        // pill, moved in from the right edge.
+        let pill = CGRect(x: 1800, y: 976, width: 90, height: 24)
+        let tl = Placement.lampTopLeft(pill: pill, saved: CGPoint(x: 2329, y: 1000 - 1080), size: lampSize, screens: screens)
+        XCTAssertEqual(tl, CGPoint(x: 1920 - 627, y: 1000))
+        // Its own place on the pill's screen: there.
+        let own = Placement.lampTopLeft(pill: pill, saved: CGPoint(x: 400, y: 900), size: lampSize, screens: screens)
+        XCTAssertEqual(own, CGPoint(x: 400, y: 900))
+        // No place of its own: the pill's top-left; near the bottom it is moved up to fit.
+        let low = Placement.lampTopLeft(pill: CGRect(x: 100, y: 10, width: 90, height: 24), saved: nil, size: lampSize, screens: screens)
+        XCTAssertEqual(low, CGPoint(x: 100, y: 408))
+        // The pill on the portrait screen, the lamp's place on the main one: the portrait screen.
+        let right = Placement.lampTopLeft(pill: CGRect(x: 2500, y: -300, width: 90, height: 24),
+                                          saved: CGPoint(x: 400, y: 900), size: lampSize, screens: screens)
+        XCTAssertEqual(right, CGPoint(x: 1920 + 1080 - 627, y: -276))
+        // The pill on no screen: the lamp keeps its place.
+        XCTAssertNil(Placement.lampTopLeft(pill: CGRect(x: -900, y: -900, width: 90, height: 24),
+                                           saved: nil, size: lampSize, screens: screens))
+    }
+
+    func testPillGoesToTheLampsScreen() {
+        let lamp = CGRect(x: 2100, y: -400, width: 627, height: 408)
+        XCTAssertFalse(Placement.pillKeepsPlace(lamp: lamp, saved: CGPoint(x: 1606, y: 461), screens: screens))
+        XCTAssertTrue(Placement.pillKeepsPlace(lamp: lamp, saved: CGPoint(x: 2500, y: 500), screens: screens))
+        XCTAssertFalse(Placement.pillKeepsPlace(lamp: lamp, saved: nil, screens: screens))
+    }
+
+    func testPreviewOpensOnTheLampsScreen() {
+        let lamp = CGRect(x: 1200, y: 600, width: 627, height: 408)
+        XCTAssertFalse(Placement.previewKeepsPlace(lamp: lamp, saved: CGRect(x: 2000, y: -600, width: 800, height: 600), screens: screens))
+        XCTAssertTrue(Placement.previewKeepsPlace(lamp: lamp, saved: CGRect(x: 100, y: 300, width: 800, height: 600), screens: screens))
+        XCTAssertFalse(Placement.previewKeepsPlace(lamp: lamp, saved: nil, screens: screens))
+    }
+}

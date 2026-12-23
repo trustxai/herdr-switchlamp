@@ -29,6 +29,8 @@ final class Preview: NSObject, NSWindowDelegate {
     var onFrameChange: ((NSRect) -> Void)?
     /// Where the user left it; nil while it still sits next to the lamp.
     var savedFrame: NSRect?
+    /// Next to the lamp and following it: no saved frame, or the saved one is on another display.
+    private var docked = true
     private(set) var rowID: String?
     var isOpen: Bool { panel.isVisible }
 
@@ -123,16 +125,21 @@ final class Preview: NSObject, NSWindowDelegate {
         onClose?()
     }
 
-    /// Opens (or retargets) the preview for a row: where the user left it, else next to the lamp.
+    /// Opens (or retargets) the preview for a row: where the user left it on the lamp's display,
+    /// else next to the lamp.
     func show(row: String, title t: String, beside lamp: NSRect) {
         rowID = row
         title.stringValue = t
         text.textStorage?.setAttributedString(NSAttributedString(string: "reading…", attributes: [
             .font: theme.font, .foregroundColor: theme.dim]))
         if !panel.isVisible {
-            if let f = savedFrame, NSScreen.screens.contains(where: { $0.visibleFrame.intersects(f) }) {
+            // Where the user left it while that is on the lamp's display; else next to the lamp.
+            let screens = NSScreen.screens.map(\.visibleFrame)
+            if let f = savedFrame, Placement.previewKeepsPlace(lamp: lamp, saved: f, screens: screens) {
+                docked = false
                 set(frame: f)
             } else {
+                docked = true
                 place(beside: lamp)
             }
         }
@@ -146,13 +153,14 @@ final class Preview: NSObject, NSWindowDelegate {
 
     /// The lamp moved: the preview follows it only while the user has not placed it themselves.
     func follow(lamp: NSRect) {
-        guard panel.isVisible, savedFrame == nil else { return }
+        guard panel.isVisible, docked else { return }
         place(beside: lamp)
     }
 
     /// Back next to the lamp, and following it again (the menu's "Dock the preview").
     func dock(beside lamp: NSRect) {
         savedFrame = nil
+        docked = true
         if panel.isVisible { place(beside: lamp) }
     }
 
@@ -189,6 +197,7 @@ final class Preview: NSObject, NSWindowDelegate {
     private func userChanged() {
         guard !placing, panel.isVisible else { return }
         savedFrame = panel.frame
+        docked = false
         onFrameChange?(panel.frame)
     }
 

@@ -592,6 +592,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     /// The lamp or the pill: as the user left it, or, collapsing by itself, as the frontmost
     /// app and the last collapse or expand by hand decide; nothing at all while hidden.
     private func applyVisibility() {
+        let wasCollapsed = collapsed
         collapsed = Collapse.collapsed(auto: settings.autoCollapse, stored: settings.collapsed, frontmost: frontmost,
                                        apps: settings.collapseApps, byHand: byHand)
         guard settings.visible else {
@@ -600,13 +601,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             if preview.isOpen { preview.hide(); previewClosed() }
             return
         }
+        let screens = NSScreen.screens.map(\.visibleFrame)
         if collapsed {
             if preview.isOpen { preview.hide(); previewClosed() }
+            // From the lamp on screen: the pill goes to the lamp's display, to its own place
+            // there, else to the lamp's top-left (and follows the lamp from then on).
+            if !wasCollapsed, panel.isVisible,
+               !Placement.pillKeepsPlace(lamp: panel.frame, saved: settings.pillTopLeft, screens: screens) {
+                settings.pillTopLeft = nil
+            }
             if settings.pillTopLeft == nil { placePill() }  // where the lamp is now
             panel.orderOut(nil)
             resizePill()
             pillPanel.orderFrontRegardless()
         } else {
+            // From the pill on screen: the lamp opens on the pill's display, at its own place
+            // there, else where the pill is.
+            if wasCollapsed, pillPanel.isVisible,
+               let tl = Placement.lampTopLeft(pill: pillPanel.frame, saved: settings.topLeft,
+                                              size: panel.frame.size, screens: screens) {
+                move { panel.setFrameOrigin(NSPoint(x: tl.x, y: tl.y - panel.frame.height)) }
+                settings.topLeft = tl
+            }
             pillPanel.orderOut(nil)
             panel.orderFrontRegardless()
         }

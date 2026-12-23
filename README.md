@@ -85,8 +85,8 @@ Switchlamp (it is a macOS app). Use the app's shortcut there.
 | Scroll | the rest of the agents; the header stays |
 | Drag the window | move it (the position is kept) |
 | ⌃⌥⌘L (configurable) | show or hide it, from any app |
-| The pill | click it to expand the window, drag it to move it (it keeps its own place), right-click to expand, hide, or turn on collapsing by itself |
-| The preview window | a normal window: resize it from any edge or corner, move it by its top bar. Once moved or resized it stays where you left it (remembered) and no longer follows the lamp; the menu bar's "Put the preview next to the lamp" docks it again |
+| The pill | click it to expand the window, drag it to move it (it keeps its own place), right-click to expand, hide, or turn on collapsing by itself. The window opens on the pill's display, and the pill shows on the window's: each at its own place when that is on the same display, else at the other's top-left corner |
+| The preview window | a normal window: resize it from any edge or corner, move it by its top bar. Once moved or resized it stays where you left it (remembered) and no longer follows the lamp, as long as the lamp is on that display; with the lamp on another one, it opens next to the lamp. The menu bar's "Put the preview next to the lamp" docks it again |
 | Menu bar `○` / `● N` / `◌` | N agents want you (blocked or done); `◌` means the rows are not live. The menu shows/hides it, switches the mode, collapses or expands it, turns collapsing by itself on or off, marks every done agent as seen, moves it to the other screen, quits |
 
 <img src="docs/preview.png" width="710" alt="The preview window: the last lines of one session, in the terminal's colors">
